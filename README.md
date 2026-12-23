@@ -12,7 +12,7 @@
 El primer caso de uso es recuperar **la ubicación de respaldos propios** sin copiar unidades completas, sin enviar credenciales a la nube y sin exigir una computadora de escritorio.
 
 > [!IMPORTANT]
-> Estado real: el repositorio contiene documentación de diseño y un prototipo Android local con API Kotlin, fuente de metadatos SAF y reanudación en memoria por lotes. CI ha compilado el APK de debug y ejecutado correctamente las pruebas unitarias del núcleo en [la ejecución de referencia](https://github.com/iyarigomez88-byte/Usb/actions/runs/51300564403). No hay todavía validación física, servidor MCP operativo ni resultados de escaneo reales. Las funciones y métricas no implementadas siguen siendo objetivos de diseño. [Guía del prototipo](docs/android-prototype.md).
+> Estado real: el repositorio contiene documentación de diseño y un prototipo Android local con API Kotlin, fuente de metadatos SAF y reanudación en memoria por lotes. CI ha compilado el APK de debug v0.2.0-dev y ejecutado correctamente las pruebas unitarias del núcleo en [la ejecución de referencia #3](https://github.com/iyarigomez88-byte/Usb/actions/runs/51303262145). No hay todavía validación física, servidor MCP operativo ni resultados de escaneo reales. Las funciones y métricas no implementadas siguen siendo objetivos de diseño. [Guía del prototipo](docs/android-prototype.md).
 
 [Roadmap técnico y criterios de aceptación →](ROADMAP.md)
 
