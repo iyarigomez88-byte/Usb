@@ -1,0 +1,161 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "USB-C Bridge — Recovery Summary v1",
+  "description": "Opt-in, non-identifying summary of a local scan; does not carry names, filesystem paths, evidence contents, account identifiers or authentication material.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "case_ref",
+    "scan_status",
+    "entries_seen",
+    "directories_seen",
+    "unreadable_entries",
+    "budget_limited",
+    "categories",
+    "content_included"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "case_ref": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+    },
+    "scan_status": {
+      "enum": [
+        "not_started",
+        "running",
+        "completed",
+        "completed_with_warnings",
+        "cancelled",
+        "unavailable"
+      ]
+    },
+    "entries_seen": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 1000000000
+    },
+    "directories_seen": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 1000000000
+    },
+    "unreadable_entries": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 1000000000
+    },
+    "budget_limited": {
+      "type": "boolean"
+    },
+    "categories": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "account_recovery_backup",
+        "subscription_evidence",
+        "catalog_metadata",
+        "source_code_backup",
+        "archive_candidate"
+      ],
+      "properties": {
+        "account_recovery_backup": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000000
+        },
+        "subscription_evidence": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000000
+        },
+        "catalog_metadata": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000000
+        },
+        "source_code_backup": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000000
+        },
+        "archive_candidate": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000000
+        }
+      }
+    },
+    "content_included": {
+      "const": false
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "scan_status": {
+            "const": "completed"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "unreadable_entries": {
+            "const": 0
+          },
+          "budget_limited": {
+            "const": false
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "scan_status": {
+            "const": "not_started"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "entries_seen": {
+            "const": 0
+          },
+          "directories_seen": {
+            "const": 0
+          },
+          "unreadable_entries": {
+            "const": 0
+          },
+          "budget_limited": {
+            "const": false
+          },
+          "categories": {
+            "properties": {
+              "account_recovery_backup": {
+                "const": 0
+              },
+              "subscription_evidence": {
+                "const": 0
+              },
+              "catalog_metadata": {
+                "const": 0
+              },
+              "source_code_backup": {
+                "const": 0
+              },
+              "archive_candidate": {
+                "const": 0
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}
