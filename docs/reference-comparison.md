@@ -26,7 +26,7 @@ No se copiaron fuentes de terceros ni se agregaron dependencias externas en esta
 
 ## Verificación
 
-JVM: roundtrip de formato con nueva sesión, corpus de 100 000 nombres sintéticos, alteración ciphertext, ordinal/generación erróneos, truncación y versión incompatible. Estas pruebas no sustituyen SQLite/Keystore de Android.
+JVM: roundtrip de formato con nueva sesión, corpus de 100 000 nombres sintéticos, alteración ciphertext, ordinal/generación erróneos, truncación y versión incompatible. Pruebas de dominio y compilación Android pasaron en [CI #4](https://github.com/iyarigomez88-byte/Usb/actions/runs/51305653925). Estas pruebas no sustituyen SQLite/Keystore de Android.
 
 Hardware/emulador pendiente:
 
