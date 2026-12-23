@@ -87,7 +87,8 @@ flowchart TD
 | Local Review | Revisión explícita de los originales, sin visor remoto de secretos |
 | Report Sanitizer | Resúmenes con datos mínimos; ocultación de rutas sensibles |
 | Audit Journal | Eventos de autorización y resultado, no contenido de documentos |
-| Agent Gateway | Traducción de solicitudes de alto nivel a capacidades permitidas |
+| Domain API | Casos de uso tipados, resultados, estados y autorización coherente |
+| Agent Gateway | Adaptación HTTP opcional y traducción de solicitudes de alto nivel a capacidades permitidas |
 | MCP Adapter | Transporte y contratos para clientes de agentes compatibles |
 
 ### Estructura propuesta del repositorio
@@ -98,13 +99,13 @@ Usb/
 ├── ROADMAP.md
 ├── android/
 │   ├── app/
-│   ├── core-domain/
+│   ├── core-domain/       # API local y casos de uso
 │   ├── storage-saf/
 │   ├── scan-engine/
 │   ├── data-index/
 │   └── feature-search/
 ├── bridge/
-│   ├── contracts/
+│   ├── contracts/         # Schemas versionados y OpenAPI opcional
 │   ├── policy/
 │   └── mcp-server/
 ├── docs/
@@ -198,7 +199,34 @@ Formatos candidatos:
 
 No se indexan cuerpos de documentos sensibles en el MVP. No se solicita ni valida un código de recuperación enviándolo a terceros. La recuperación de cuentas se realiza con el servicio oficial desde un dispositivo confiable.
 
-## 6. Agent Bridge y MCP: contrato propuesto
+## 6. API-first — un contrato, múltiples clientes
+
+**La API es una frontera arquitectónica, no sinónimo de un servidor HTTP.** El motor local tendrá primero una API de dominio Kotlin, independiente del transporte y de la UI. Los casos de uso aceptan solicitudes estructuradas y devuelven resultados tipados; Compose invoca esa API directamente sin abrir conexiones de red.
+
+~~~mermaid
+flowchart LR
+    C[App Android] --> D[API de dominio local]
+    M[Cliente MCP autorizado] --> G[Gateway remoto opcional]
+    H[Cliente HTTP autorizado] -. futuro .-> G
+    G --> D
+    D --> P[Policy Engine]
+    P --> E[Scan Engine / Index]
+~~~
+
+En una fase posterior se puede ofrecer una **API HTTP versionada** en el gateway autenticado; MCP será otro adaptador del mismo contrato, no un segundo motor. Ambos pasan por la misma política local y el mismo filtro de resultados. Nunca se comparte la base de datos ni se abre un servidor de archivos público en Android.
+
+| Operación HTTP propuesta | Semántica | Respuesta mínima |
+|---|---|---|
+| GET /v1/capabilities | Descubrir capacidades de la sesión | Versión, flags de disponibilidad |
+| GET /v1/sources | Listar orígenes autorizados | IDs opacos acotados a sesión |
+| POST /v1/scan-requests | Solicitar escaneo visible y autorizado localmente | 202 + request_id, estado pending_approval |
+| GET /v1/jobs/{job_id} | Consultar ejecución | Estado, contadores y advertencias categorizadas |
+| POST /v1/search | Consultar índice con filtros y cursor | IDs de hallazgos y categorías, sin contenido |
+| POST /v1/jobs/{job_id}/cancel | Solicitar cancelación | Estado de cancelación |
+
+El escaneo no comienza por devolver 202: requiere aprobación en el dispositivo. Los jobs tienen estados explícitos; las solicitudes de creación admiten claves de idempotencia vinculadas a la identidad y el scope, y los cursores son opacos y caducables. Contratos JSON Schema y, si se implementa HTTP, OpenAPI versionado. Errores normalizados sin stack traces ni rutas privadas, respuestas limitadas, rechazo de acceso cruzado y límites de frecuencia. El MVP no requiere endpoints HTTP activos.
+
+### Agent Bridge y MCP: contrato propuesto
 
 El conector es una **segunda fase del producto**, no requisito para usarlo. Las herramientas se describen por su finalidad, parámetros estructurados y efectos; el cliente no recibe shell, comandos de sistema, acceso arbitrario por ruta ni exportación libre de archivos.
 
