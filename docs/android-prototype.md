@@ -1,6 +1,8 @@
 # Prototipo local Android — primera validación de hardware
 
-Estado: código de prototipo, **sin validación física**. No es una APK de producción ni una release estable.
+Estado: código de prototipo, **compilación CI exitosa**, sin validación física. No es una APK de producción ni una release estable.
+
+APK de debug y reporte unitario: [GitHub Actions — ejecución exitosa #2](https://github.com/iyarigomez88-byte/Usb/actions/runs/51300564403). En Artifacts, descargar usb-c-bridge-debug (ZIP) y extraer app-debug.apk. El artefacto es temporal; GitHub indica vencimiento el 23 de marzo de 2027. Build del commit 2c2994a1a81f396e3e1222207c464ccc69b742de.
 
 ## Uso esperado
 
@@ -29,4 +31,4 @@ El debug APK se genera en `android/app/build/outputs/apk/debug/app-debug.apk`. P
 - La compatibilidad FAT32/exFAT/NTFS depende del proveedor Android/dispositivo; no se intenta montar o alterar la USB.
 - Criterios de validación física: selección real de carpeta OTG, revocación, desconexión, cancelación, cambio de origen, comparación de resultados con fixture y verificación de que no hubo escrituras.
 
-Ver [roadmap](../ROADMAP.md). G0/G1 permanecen pendientes hasta pruebas reales y compilación verificada.
+Ver [roadmap](../ROADMAP.md). G0/G1 permanecen pendientes hasta pruebas reales, aunque la compilación y pruebas de dominio de referencia han pasado.
