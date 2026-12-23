@@ -33,7 +33,7 @@ flowchart LR
 
 - El primer APK de prototipo compiló y pasó las pruebas de dominio en [CI #2](https://github.com/iyarigomez88-byte/Usb/actions/runs/51300564403).
 - La revisión v0.2 añade sesiones por árbol SAF, reanudación de carpeta incompleta en memoria, deduplicación, presupuestos de entradas/filas/identidades y prioridad de coincidencias exactas.
-- Pruebas JVM añadidas: desconexión simulada, fallo de proveedor, carga parcial, cancelación, origen distinto, límites, conflictos de ID y corpus sintético de 100 000 entradas. La compilación de esta revisión debe verificarse en CI antes de declarar resultados.
+- Pruebas JVM añadidas: desconexión simulada, fallo de proveedor, carga parcial, cancelación, origen distinto, límites, conflictos de ID y corpus sintético de 100 000 entradas. La revisión v0.2.0-dev pasó las pruebas de dominio, verificación del manifiesto offline y compilación de APK en [CI #3](https://github.com/iyarigomez88-byte/Usb/actions/runs/51303262145). El corpus sintético valida lógica y límites, no rendimiento físico.
 - Sigue pendiente el checkpoint transaccional persistente, Room/SQLite, reanudación después de cierre/reinicio, cifrado y la validación física. Una sesión reanudada no es un snapshot del medio.
 - Ninguna puerta de calidad se da por cerrada. El estado del roadmap diferencia código, CI y hardware.
 
