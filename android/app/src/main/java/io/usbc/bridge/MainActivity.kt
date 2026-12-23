@@ -1,6 +1,7 @@
 package io.usbc.bridge
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
@@ -9,7 +10,6 @@ import android.os.Build
 import android.os.Bundle
 import android.os.CancellationSignal
 import android.os.SystemClock
-import android.provider.DocumentsContract
 import android.view.View
 import android.view.WindowInsets
 import android.view.WindowManager
@@ -77,8 +77,9 @@ class MainActivity : Activity() {
         }
         setContentView(scroll)
         body.addView(label("USB-C BRIDGE", 27, true, Color.rgb(99, 234, 168)))
-        body.addView(label("Exploración local · Solo lectura", 15))
-        body.addView(label("1. Selecciona una carpeta de tu USB con el selector de Android. No formatees la unidad.", 15))
+        body.addView(label("PROTECCIÓN ESTRICTA · Solo lectura", 16, true, Color.rgb(99, 234, 168)))
+        body.addView(label("No existe un modo de escritura, reparación o formateo. Si Android ofrece Formatear, Reparar o Borrar, cancela. Ese aviso no es de esta app.", 15))
+        body.addView(label("1. Selecciona una carpeta de la unidad extraíble. Solo se habilitará el escaneo si se confirma un volumen extraíble del proveedor del sistema y un permiso sin escritura.", 15))
         selectButton = button("Seleccionar carpeta USB") { selectSource() }; body.addView(selectButton)
         sourceLabel = label("Sin carpeta seleccionada", 14); body.addView(sourceLabel)
         body.addView(label("2. Elige el tipo de búsqueda", 18, true))
@@ -95,11 +96,11 @@ class MainActivity : Activity() {
         cancelButton = button("Pausar y conservar progreso") { requestCancel() }; body.addView(cancelButton)
         body.addView(label("Sin guardado opcional, el progreso solo vive en memoria. Una nueva búsqueda sustituye la sesión en pantalla.", 13))
         rememberCheckpoint = CheckBox(this).apply {
-            text = "Guardar último checkpoint cifrado en este teléfono (opcional)"; setTextColor(Color.rgb(226, 237, 232)); isChecked = false
+            text = "Reemplazar checkpoint local cifrado en este teléfono (opcional)"; setTextColor(Color.rgb(226, 237, 232)); isChecked = false
         }; body.addView(rememberCheckpoint)
         body.addView(label("Guarda metadatos, no cuerpos de archivos. Un checkpoint reemplaza al anterior; caduca a los 7 días al intentar restaurarlo. Vuelve a elegir la misma USB al restaurar.", 13))
         restoreCheckpointButton = button("Restaurar checkpoint y continuar") { startScan(false, restore = true) }; body.addView(restoreCheckpointButton)
-        eraseCheckpointButton = button("Borrar checkpoint guardado") { eraseCheckpoint() }; body.addView(eraseCheckpointButton)
+        eraseCheckpointButton = button("Borrar checkpoint DEL TELÉFONO") { confirmLocalErase("checkpoint") { eraseCheckpoint() } }; body.addView(eraseCheckpointButton)
         body.addView(label("3. Catálogo de metadatos", 18, true))
         body.addView(label("Busca de nuevo entre los archivos ya vistos sin recorrer la USB. El catálogo puede estar incompleto.", 13))
         exactCatalogName = CheckBox(this).apply { text = "Nombre exacto (solo modo personalizado)"; setTextColor(Color.rgb(226, 237, 232)) }; body.addView(exactCatalogName)
@@ -109,11 +110,11 @@ class MainActivity : Activity() {
         nextPageButton = button("Siguiente") { lastCatalogPage?.nextOffset?.let { offset -> lastCatalogQuery?.let { queryCatalog(it.copy(offset = offset)) } } }
         pages.addView(previousPageButton, LinearLayout.LayoutParams(0, -2, 1f)); pages.addView(nextPageButton, LinearLayout.LayoutParams(0, -2, 1f)); body.addView(pages)
         rememberCatalog = CheckBox(this).apply {
-            text = "Guardar catálogo cifrado después de cada pasada (opcional)"; setTextColor(Color.rgb(226, 237, 232)); isChecked = false
+            text = "Reemplazar catálogo local cifrado tras cada pasada (opcional)"; setTextColor(Color.rgb(226, 237, 232)); isChecked = false
         }; body.addView(rememberCatalog)
         body.addView(label("Catálogo guardado independiente del checkpoint. Una copia, caducidad de 7 días al restaurar. Solo nombres, IDs, ubicaciones relativas y tamaños; sin cuerpos de archivos.", 13))
         restoreCatalogButton = button("Cargar catálogo cifrado") { restoreCatalog() }; body.addView(restoreCatalogButton)
-        eraseCatalogButton = button("Borrar catálogo guardado") { eraseCatalog() }; body.addView(eraseCatalogButton)
+        eraseCatalogButton = button("Borrar catálogo DEL TELÉFONO") { confirmLocalErase("catálogo") { eraseCatalog() } }; body.addView(eraseCatalogButton)
         clearButton = button("Limpiar resultados y quitar origen") { reset() }; body.addView(clearButton)
         status = label("Esperando autorización local.", 16, true); body.addView(status)
         results = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }; body.addView(results)
@@ -155,13 +156,28 @@ class MainActivity : Activity() {
         if (requestCode != this.requestCode || resultCode != RESULT_OK) return
         val returned = data ?: return
         val uri = returned.data ?: return
-        if (uri.scheme != "content" || !DocumentsContract.isTreeUri(uri) || (returned.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION) == 0) {
-            status.text = "No se recibió autorización de lectura válida."; return
+        val previous = source
+        val sameScope = previous == uri
+        // No dejar un origen anterior operativo si una nueva autorización falla.
+        if (!sameScope && previous != null && !ReadOnlyGate.release(this, previous)) {
+            ReadOnlyGate.release(this, uri)
+            blockSource("No se pudo confirmar la revocación anterior. Cierra la app y vuelve a abrirla.")
+            return
         }
-        val sameScope = source == uri
+        val granted = runCatching {
+            require((returned.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION) != 0)
+            ReadOnlyGate.prepare(this, uri)
+        }.isSuccess
+        if (!granted) {
+            val released = ReadOnlyGate.release(this, uri)
+            blockSource("BLOQUEADO: no se pudo verificar un volumen extraíble con acceso exclusivamente de lectura. " +
+                "No se consultaron archivos. No formatees, no amplíes permisos." +
+                if (released) "" else " Cierra la aplicación; no se confirmó la revocación.")
+            return
+        }
         if (!sameScope) { session = null; resumable = false; clearCatalogMemory(); results.removeAllViews() }
-        source = uri; sourceLabel.text = "Carpeta autorizada para esta sesión"
-        status.text = if (sameScope && resumable) "Origen seleccionado de nuevo. Confirma que corresponde a la misma USB antes de reanudar." else "Lista para buscar."
+        source = uri; sourceLabel.text = "Origen extraíble autorizado · escritura revocada y comprobada"
+        status.text = if (sameScope && resumable) "Protección verificada. Confirma que corresponde a la misma unidad antes de reanudar." else "Protección verificada. Lista para buscar sin escritura."
         syncButtons()
     }
     private fun startScan(resume: Boolean, restore: Boolean = false) {
@@ -181,7 +197,7 @@ class MainActivity : Activity() {
         running = true; syncButtons(); status.text = "Escaneando metadatos… Mantén la app abierta."
         executor.execute {
             val (activeSession, result, checkpointNotice) = try {
-                val adapter = SafSource(contentResolver, uri, token)
+                val adapter = SafSource(applicationContext, uri, token)
                 var lastUpdate = 0L
                 val active = if (restore) {
                     checkpointStore.restore(adapter) ?: throw IllegalStateException("No checkpoint")
@@ -196,7 +212,7 @@ class MainActivity : Activity() {
                 val notice = if (saveRequested) {
                     try {
                         if (scanResult.canResume) { checkpointStore.save(active); "Checkpoint cifrado confirmado en el teléfono." }
-                        else { checkpointStore.clear(); "Sesión finalizada; checkpoint anterior eliminado." }
+                        else { "Sesión finalizada; el checkpoint anterior no se elimina automáticamente." }
                     } catch (_: Exception) { "No fue posible actualizar el checkpoint. La sesión actual sigue en memoria." }
                 } else if (restore) "No se guardó el nuevo progreso: activa el guardado opcional si lo deseas." else ""
                 val catalogNotice = if (saveCatalogRequested) {
@@ -205,7 +221,7 @@ class MainActivity : Activity() {
                 } else ""
                 Triple(active, scanResult, listOf(notice, catalogNotice).filter { it.isNotEmpty() }.joinToString("\n"))
             } catch (_: Exception) {
-                runOnUiThread { if (!isDestroyed) { running = false; signal = null; cancel = null; status.text = if (restore) "No se pudo restaurar: verifica la misma carpeta USB, caducidad y clave del dispositivo. Puedes iniciar una nueva búsqueda o borrar el checkpoint." else "No se pudo acceder al origen. Reconecta la USB y selecciona otra vez la carpeta."; syncButtons() } }; return@execute
+                runOnUiThread { if (!isDestroyed) { running = false; signal = null; cancel = null; status.text = if (restore) "No se pudo restaurar: verifica la misma carpeta USB, caducidad y clave del dispositivo. Puedes iniciar una nueva búsqueda o borrar el checkpoint." else "Escaneo bloqueado o interrumpido: comprueba que la unidad sigue montada y autorizada solo para lectura. No formatees ni amplíes permisos."; syncButtons() } }; return@execute
             }
             runOnUiThread { if (!isDestroyed) { session = activeSession; resumable = result.canResume; catalog = activeSession.catalog; lastCatalogQuery = null; lastCatalogPage = null; render(result); if (checkpointNotice.isNotEmpty()) status.append("\n$checkpointNotice") } }
         }
@@ -271,7 +287,7 @@ class MainActivity : Activity() {
         if (running) return
         running = true; syncButtons(); status.text = "Cargando catálogo local cifrado…"
         executor.execute {
-            val loaded = runCatching { catalogStore.restore(SafSource(contentResolver, uri, CancellationSignal())) }.getOrNull()
+            val loaded = runCatching { catalogStore.restore(SafSource(applicationContext, uri, CancellationSignal())) }.getOrNull()
             runOnUiThread { if (!isDestroyed) {
                 running = false
                 if (loaded == null) status.text = "No se pudo cargar: verifica el mismo árbol autorizado, la caducidad y la clave del teléfono."
@@ -301,6 +317,19 @@ class MainActivity : Activity() {
         // No ejecutar Binder/cancelación del proveedor en el hilo de interfaz.
         cancellationExecutor.execute { runCatching { token.cancel() } }
     }
+    private fun confirmLocalErase(kind: String, action: () -> Unit) {
+        if (running) return
+        val confirmation = EditText(this).apply { hint = "BORRAR"; setSingleLine() }
+        AlertDialog.Builder(this)
+            .setTitle("Borrar $kind local")
+            .setMessage("Esto elimina una copia de metadatos y su clave del TELÉFONO, nunca datos de la USB. Escribe BORRAR para confirmar.")
+            .setView(confirmation)
+            .setNegativeButton("Cancelar", null)
+            .setPositiveButton("Confirmar borrado local") { _, _ ->
+                if (confirmation.text.toString() == "BORRAR") action()
+                else status.text = "Borrado local cancelado. No se eliminó nada."
+            }.show()
+    }
     private fun eraseCheckpoint() {
         if (running) return
         running = true; syncButtons(); cancelButton.isEnabled = false; status.text = "Borrando checkpoint local…"
@@ -312,10 +341,14 @@ class MainActivity : Activity() {
             } }
         }
     }
+    private fun blockSource(message: String) {
+        source = null; session = null; resumable = false; clearCatalogMemory(); results.removeAllViews(); sourceLabel.text = "Sin origen autorizado"; status.text = message; syncButtons()
+    }
     private fun reset() {
-        source = null; session = null; resumable = false; clearCatalogMemory(); results.removeAllViews(); sourceLabel.text = "Sin carpeta seleccionada"; status.text = "Resultados locales eliminados de la pantalla."; syncButtons()
+        val revoked = source?.let { ReadOnlyGate.release(this, it) } ?: true
+        blockSource(if (revoked) "Origen revocado y resultados en memoria limpiados." else "Origen bloqueado; no se pudo confirmar la revocación. Cierra la app.")
     }
     override fun onDestroy() {
-        cancel?.set(true); cancelProviderAsync(); executor.shutdownNow(); cancellationExecutor.shutdown(); session = null; clearCatalogMemory(); super.onDestroy()
+        cancel?.set(true); cancelProviderAsync(); source?.let { ReadOnlyGate.release(this, it) }; source = null; executor.shutdownNow(); cancellationExecutor.shutdown(); session = null; clearCatalogMemory(); super.onDestroy()
     }
 }

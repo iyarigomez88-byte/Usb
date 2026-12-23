@@ -1,5 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- No INTERNET, USB raw, storage-wide, or write permission. -->
+    <queries><provider android:authorities="com.android.externalstorage.documents" /></queries>
     <application android:allowBackup="false" android:label="USB-C Bridge" android:theme="@android:style/Theme.Material.Light.NoActionBar" android:usesCleartextTraffic="false">
         <activity android:name=".MainActivity" android:exported="true">
             <intent-filter>

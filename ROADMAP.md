@@ -38,6 +38,10 @@ flowchart LR
 - v0.4 implementa catálogo RAM de todos los archivos observados, búsqueda exacta/parcial/extensión, ranking, paginación y persistencia cifrada SQLite opcional (clave independiente del checkpoint). Incluye el catálogo en checkpoint v2, admite v1 con cobertura parcial explícita. Nueve casos unitarios nuevos (38 definidos en total); las etapas de pruebas, APK y manifiesto offline pasaron en [CI #5](https://github.com/iyarigomez88-byte/Usb/actions/runs/51307985738). Siguen pendientes índice SQL/FTS si los benchmarks lo justifican, invalidación incremental, checkpoints durante una pasada, pruebas de proceso terminado, revocación y hardware. Una sesión reanudada no es un snapshot del medio. [Comparativa técnica](docs/reference-comparison.md).
 - Ninguna puerta de calidad se da por cerrada. El estado del roadmap diferencia código, CI y hardware.
 
+### Revisión v0.4.1: fail-closed
+
+- Política de proveedor/volumen, revocación de escritura, comprobación de grants por consulta, revocación al quitar origen y confirmación de borrado local. Validación Android física pendiente; empezar con una unidad prescindible. Ver [protección estricta](docs/read-only-safety.md).
+
 ## 2. Fase 0 — Discovery & Hardware Proof
 
 **Objetivo:** demostrar acceso real desde Android, sin root y con permiso concedido por la persona.

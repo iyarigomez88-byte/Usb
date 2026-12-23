@@ -1,21 +1,25 @@
 package io.usbc.bridge
 
-import android.content.ContentResolver
+import android.content.Context
 import android.net.Uri
 import android.os.CancellationSignal
 import android.provider.DocumentsContract
 import io.usbc.core.Entry
 import io.usbc.core.ReadOnlySource
+import io.usbc.core.ReadOnlyPolicy
 import io.usbc.core.SourceStillLoading
 import java.io.IOException
 
 /** Única implementación Android del puerto de almacenamiento. Solo consulta columnas de metadatos. */
-class SafSource(private val resolver: ContentResolver, private val tree: Uri,
+internal class SafSource(private val context: Context, private val tree: Uri,
                 private val cancellation: CancellationSignal) : ReadOnlySource {
-    init { require(tree.scheme == ContentResolver.SCHEME_CONTENT && DocumentsContract.isTreeUri(tree)) }
+    private val resolver = context.contentResolver
+    init { ReadOnlyGate.verify(context, tree) }
     override val rootId: String = DocumentsContract.getTreeDocumentId(tree)
     override val sourceKey: String = tree.toString()
     override fun visitChildren(parentId: String, visit: (Entry) -> Boolean) {
+        cancellation.throwIfCanceled()
+        ReadOnlyGate.verify(context, tree, parentId)
         val children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, parentId)
         val columns = arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID,
             DocumentsContract.Document.COLUMN_DISPLAY_NAME, DocumentsContract.Document.COLUMN_MIME_TYPE,
@@ -29,6 +33,7 @@ class SafSource(private val resolver: ContentResolver, private val tree: Uri,
                 val name = it.getString(nameCol).orEmpty()
                 val mime = it.getString(typeCol)
                 val id = if (mime.isNullOrBlank()) "" else it.getString(idCol).orEmpty()
+                if (id.isNotEmpty() && !ReadOnlyPolicy.within(rootId, id)) throw SecurityException("Provider returned out-of-scope document")
                 val dir = mime == DocumentsContract.Document.MIME_TYPE_DIR
                 val size = if (sizeCol >= 0 && !it.isNull(sizeCol)) it.getLong(sizeCol).takeIf { n -> n >= 0 } else null
                 if (!visit(Entry(id, name, dir, size))) return

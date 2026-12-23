@@ -33,9 +33,44 @@ jobs:
           assert app is not None and app.get(ns + 'allowBackup') == 'false'
           assert app.get(ns + 'usesCleartextTraffic') == 'false'
           PY
+      - name: Verify read-only source contract
+        run: |
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          from xml.etree import ElementTree as ET
+          root = Path('android')
+          ns = '{http://schemas.android.com/apk/res/android}'
+          manifest = ET.parse(root / 'app/src/main/AndroidManifest.xml').getroot()
+          app = manifest.find('application')
+          assert app is not None and all(e.tag == 'activity' for e in app), 'No provider, service, receiver or additional entry point'
+          assert len(app.findall('activity')) == 1
+          forbidden = re.compile(r'\b(?:openOutputStream|openFileDescriptor|openAssetFileDescriptor|openInputStream|openTypedAssetFileDescriptor|createDocument|deleteDocument|removeDocument|renameDocument|copyDocument|moveDocument|takePersistableUriPermission|grantUriPermission|UsbManager|ProcessBuilder|exec|Runtime\.getRuntime)\s*\(')
+          for file in root.glob('**/src/main/**/*.kt'):
+              code = file.read_text()
+              assert not forbidden.search(code), f'Forbidden source capability in {file}'
+              if file.name not in ('ReadOnlyGate.kt', 'MainActivity.kt'):
+                  assert 'FLAG_GRANT_WRITE_URI_PERMISSION' not in code, f'Unexpected write grant reference: {file}'
+              if file.name == 'MainActivity.kt':
+                  assert 'FLAG_GRANT_WRITE_URI_PERMISSION' not in code, 'UI must not request write grants'
+          saf = (root / 'app/src/main/java/io/usbc/bridge/SafSource.kt').read_text()
+          assert 'ReadOnlyGate.verify(context, tree, parentId)' in saf
+          assert saf.index('ReadOnlyGate.verify(context, tree, parentId)') < saf.index('resolver.query(')
+          assert not re.search(r'\bresolver\s*\.\s*(insert|update|delete|bulkInsert|call|applyBatch)\s*\(', saf)
+          gate = (root / 'app/src/main/java/io/usbc/bridge/ReadOnlyGate.kt').read_text()
+          assert 'revokeUriPermission(tree, Intent.FLAG_GRANT_WRITE_URI_PERMISSION)' in gate
+          PY
       - name: Unit tests and debug APK
         working-directory: android
         run: gradle --no-daemon :core-domain:test :app:assembleDebug
+      - name: Inspect permissions in compiled APK
+        run: |
+          "${ANDROID_HOME}/build-tools/35.0.0/aapt" dump permissions android/app/build/outputs/apk/debug/app-debug.apk > apk-permissions.txt
+          cat apk-permissions.txt
+          if grep -Eq '^[[:space:]]*uses-permission' apk-permissions.txt; then
+            echo "Unexpected permission in compiled APK"
+            exit 1
+          fi
       - name: Upload debug APK for manual hardware validation
         uses: actions/upload-artifact@v4
         with:

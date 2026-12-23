@@ -10,6 +10,10 @@ APK de debug anterior v0.2.0-dev y reporte unitario: [GitHub Actions #3](https:/
 
 APK de debug de la revisión anterior v0.1 y reporte unitario: [GitHub Actions — ejecución exitosa #2](https://github.com/iyarigomez88-byte/Usb/actions/runs/51300564403). En Artifacts, descargar usb-c-bridge-debug (ZIP) y extraer app-debug.apk. El artefacto es temporal; GitHub indica vencimiento el 23 de marzo de 2027. Build del commit 2c2994a1a81f396e3e1222207c464ccc69b742de.
 
+## Protección estricta v0.4.1
+
+Antes de usar la unidad original, prueba una unidad prescindible. El origen queda bloqueado si no se confirma volumen extraíble del proveedor del sistema y grants sin escritura. Los avisos de formateo/reparación del sistema se deben cancelar; no son funciones de la app. Eliminar copias locales requiere escribir BORRAR. Al completar una sesión, no se elimina automáticamente un checkpoint anterior. [Detalles y limitaciones](read-only-safety.md).
+
 ## Uso esperado
 
 1. Conectar USB mediante OTG, confirmar que Android la reconoce. No formatear ni conceder permisos amplios para resolver problemas de compatibilidad.
@@ -17,7 +21,7 @@ APK de debug de la revisión anterior v0.1 y reporte unitario: [GitHub Actions �
 3. Elegir búsqueda de respaldos GitHub, filtros de nombre/extensión o listado. Iniciar el escaneo y mantener la app visible.
 4. Consultar coincidencias por ubicación relativa. No se comprueba la validez de credenciales. No se leen los bytes de los archivos. Los resultados se muestran en la UI local con capturas bloqueadas; revisar el original con el explorador propio de Android.
 5. **Pausar y conservar progreso** y **Reanudar búsqueda anterior** mantienen la sesión en RAM mientras vive la pantalla. Ante desconexión, reconecta la misma USB, selecciona exactamente el mismo árbol y reanuda. Cambiar de origen o iniciar otra búsqueda elimina la sesión anterior. Quitar origen borra la vista y referencia de la app; no revoca el permiso temporal antes de finalizar la sesión. No se puede garantizar que el medio no haya cambiado entre pasadas.
-6. Si eliges **Guardar último checkpoint cifrado**, se guarda el progreso de una pasada parcial en SQLite privado del teléfono. Tras cerrar la aplicación, selecciona exactamente el mismo árbol USB y pulsa **Restaurar checkpoint y continuar**. Activa el guardado para actualizar las siguientes pasadas. El checkpoint anterior se reemplaza al confirmar una nueva transacción; al finalizar una búsqueda con el guardado activo se elimina.
+6. Si eliges **Guardar último checkpoint cifrado**, se guarda el progreso de una pasada parcial en SQLite privado del teléfono. Tras cerrar la aplicación, selecciona exactamente el mismo árbol USB y pulsa **Restaurar checkpoint y continuar**. Activa el guardado para actualizar las siguientes pasadas. El checkpoint anterior se reemplaza al confirmar una nueva transacción; al finalizar una búsqueda con el guardado activo se conserva el checkpoint anterior, que puede borrarse explícitamente con confirmación.
 
 7. Después de una pasada, cambia los filtros y pulsa **Buscar en catálogo local**. Activa nombre exacto en modo personalizado si necesitas igualdad. Usa Anterior / Siguiente para navegar por páginas de 50. No se repite el recorrido de la USB; el total se refiere a archivos ya catalogados, no a toda la unidad.
 8. Para conservar el catálogo entre sesiones, marca **Guardar catálogo cifrado después de cada pasada** antes del escaneo. Tras reiniciar, selecciona el mismo árbol y pulsa **Cargar catálogo cifrado**. El checkpoint y catálogo se borran por separado; limpiar resultados elimina sus referencias RAM, no sus copias guardadas. La carga solo verifica identidad del árbol, no la frescura de los archivos.

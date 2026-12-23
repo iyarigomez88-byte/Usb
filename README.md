@@ -18,6 +18,10 @@ El primer caso de uso es recuperar **la ubicación de respaldos propios** sin co
 
 ---
 
+## Protección estricta v0.4.1
+
+La app revoca el grant de escritura antes de consultar, verifica solo lectura y restringe el origen a un volumen extraíble comprobado del proveedor de almacenamiento del sistema. Ante incertidumbre bloquea la operación. No hay función de formateo, reparación, escritura de archivos ni shell. Android controla sus propios avisos de montaje; no aceptarlos si son destructivos. [Política, riesgos residuales y pruebas físicas](docs/read-only-safety.md).
+
 ## 1. La visión
 
 Una unidad de almacenamiento puede contener cientos de gigabytes y millones de entradas. Revisarlas manualmente desde una pantalla pequeña es lento, propenso a omisiones y difícil de reproducir. USB-C Bridge plantea separar **la ubicación física del dato** de **la interfaz lógica para encontrarlo**.
