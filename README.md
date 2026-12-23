@@ -12,7 +12,7 @@
 El primer caso de uso es recuperar **la ubicación de respaldos propios** sin copiar unidades completas, sin enviar credenciales a la nube y sin exigir una computadora de escritorio.
 
 > [!IMPORTANT]
-> Estado real: prototipo Android local v0.4.0-dev con API Kotlin, fuente SAF, reanudación por lotes, catálogo de metadatos consultable y checkpoint/catálogo cifrados opcionales en SQLite. La última revisión previamente verificada es v0.3.0-dev ([CI #4](https://github.com/iyarigomez88-byte/Usb/actions/runs/51305653925)); consultar [Actions](https://github.com/iyarigomez88-byte/Usb/actions) para evidencia de v0.4. No hay todavía validación física, servidor MCP operativo ni resultados de escaneo reales. Las funciones y métricas no implementadas siguen siendo objetivos de diseño. [Guía del prototipo](docs/android-prototype.md).
+> Estado real: prototipo Android local v0.4.0-dev con API Kotlin, fuente SAF, reanudación por lotes, catálogo de metadatos consultable y checkpoint/catálogo cifrados opcionales en SQLite. Las etapas de manifiesto offline, pruebas JVM, compilación de debug APK y publicación de artefactos v0.4 resultaron exitosas en [CI #5](https://github.com/iyarigomez88-byte/Usb/actions/runs/51307985738). No hay todavía validación física, servidor MCP operativo ni resultados de escaneo reales. Las funciones y métricas no implementadas siguen siendo objetivos de diseño. [Guía del prototipo](docs/android-prototype.md).
 
 [Roadmap técnico y criterios de aceptación →](ROADMAP.md)
 
@@ -323,7 +323,7 @@ La cancelación del proveedor se solicita fuera del hilo de UI y los nombres can
 
 El checkpoint opcional usa SQLite transaccional, bloques AES-256-GCM con clave Android Keystore y formato binario versionado. Solo se guarda entre pasadas; una interrupción abrupta puede perder la pasada actual, no debería perder la última transacción confirmada. Se vuelve a seleccionar el mismo árbol SAF para restaurar. El checkpoint caduca a los 7 días al intentar restaurarlo y puede borrarse desde la UI. No se promete borrado físico de flash ni resistencia ante un sistema comprometido.
 
-La API de consulta indexada de metadatos (Room/SQLite o equivalente) continúa pendiente; un checkpoint transaccional no es un índice de búsqueda. El cifrado por bloques se valida en JVM con claves sintéticas; SQLite/Keystore, apagado y restauración requieren pruebas Android reales. Ver [comparativa técnica y decisiones](docs/reference-comparison.md).
+La API de consulta del catálogo de metadatos está implementada desde v0.4 con índices RAM; el checkpoint transaccional y el catálogo cifrado son objetos independientes. Un índice SQL/FTS y su evaluación de rendimiento siguen pendientes. El cifrado por bloques se valida en JVM con claves sintéticas; SQLite/Keystore, apagado y restauración requieren pruebas Android reales. Ver [comparativa técnica y decisiones](docs/reference-comparison.md).
 
 ## 9. Experiencia MVP
 
