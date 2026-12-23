@@ -12,7 +12,7 @@
 El primer caso de uso es recuperar **la ubicación de respaldos propios** sin copiar unidades completas, sin enviar credenciales a la nube y sin exigir una computadora de escritorio.
 
 > [!IMPORTANT]
-> Estado real: el repositorio contiene documentación de diseño y un primer prototipo Android local con API Kotlin y fuente de metadatos SAF. No hay todavía validación física, motor certificado, servidor MCP operativo ni resultados de escaneo reales. El APK de debug dependerá de una compilación satisfactoria. Las funciones y métricas no implementadas siguen siendo objetivos de diseño. [Guía del prototipo](docs/android-prototype.md).
+> Estado real: el repositorio contiene documentación de diseño y un primer prototipo Android local con API Kotlin y fuente de metadatos SAF. CI ha compilado el APK de debug y ejecutado correctamente las pruebas unitarias del núcleo en [la ejecución de referencia](https://github.com/iyarigomez88-byte/Usb/actions/runs/51300564403). No hay todavía validación física, servidor MCP operativo ni resultados de escaneo reales. Las funciones y métricas no implementadas siguen siendo objetivos de diseño. [Guía del prototipo](docs/android-prototype.md).
 
 [Roadmap técnico y criterios de aceptación →](ROADMAP.md)
 
@@ -321,7 +321,7 @@ Sin porcentajes falsos: si no conocemos el total de entradas, mostramos contador
 
 ## 10. Cómo comenzar
 
-El prototipo Android está disponible en código fuente en android/. Consulta [su guía de compilación y validación](docs/android-prototype.md); la compilación y la prueba física son puertas independientes.
+El prototipo Android está disponible en código fuente en android/. Consulta [su guía de compilación y validación](docs/android-prototype.md); la compilación de referencia fue exitosa y la prueba física sigue pendiente.
 
 ~~~bash
 git clone https://github.com/iyarigomez88-byte/Usb.git
