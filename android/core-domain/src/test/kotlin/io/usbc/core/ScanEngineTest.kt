@@ -194,7 +194,7 @@ class ScanEngineTest {
         session.run(source)
         val bytes = java.io.ByteArrayOutputStream().also { session.writeCheckpoint(it) }.toByteArray()
         try { ScanSession.restoreCheckpoint(source, bytes.copyOf(bytes.size - 1).inputStream()); fail("truncated") } catch (_: IOException) { }
-        bytes[7] = 2
+        bytes[7] = 99
         try { ScanSession.restoreCheckpoint(source, bytes.inputStream()); fail("bad version") } catch (_: IllegalArgumentException) { }
     }
     @Test fun completedSessionCannotBeCheckpointed() {

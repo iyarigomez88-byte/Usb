@@ -22,7 +22,7 @@ flowchart LR
 |---|---|---|---|
 | 0 | Prueba física de acceso de lectura | P0 | Prototipo compilado; prueba física pendiente |
 | 1 | APK local con búsqueda por metadatos | P0 | Implementación parcial; validación pendiente |
-| 2 | Índice persistente y reanudación fiable | P1 | En desarrollo: checkpoint SQLite cifrado implementado; validación física pendiente |
+| 2 | Índice persistente y reanudación fiable | P1 | En desarrollo: catálogo local consultable + checkpoint y persistencia cifrada opcional; validación física pendiente |
 | 3 | Inspección acotada de contenedores y hardening | P1 | Pendiente |
 | 4 | Broker de capacidades y MCP opcional | P2 | Pendiente |
 | 5 | Distribución segura y mantenimiento | P2 | Pendiente |
@@ -35,7 +35,7 @@ flowchart LR
 - La revisión v0.2 añade sesiones por árbol SAF, reanudación de carpeta incompleta en memoria, deduplicación, presupuestos de entradas/filas/identidades y prioridad de coincidencias exactas.
 - Pruebas JVM añadidas: desconexión simulada, fallo de proveedor, carga parcial, cancelación, origen distinto, límites, conflictos de ID y corpus sintético de 100 000 entradas. La revisión v0.2.0-dev pasó las pruebas de dominio, verificación del manifiesto offline y compilación de APK en [CI #3](https://github.com/iyarigomez88-byte/Usb/actions/runs/51303262145). El corpus sintético valida lógica y límites, no rendimiento físico.
 - v0.3 incorpora checkpoint transaccional SQLite opt-in y cifrado por bloques AES-GCM; se registra progreso entre pasadas y se puede reautorizar el mismo árbol para restaurar tras cierre/reinicio. Se añadieron pruebas JVM de roundtrip del formato, origen incorrecto, truncación, alteración, autenticación de bloques y corpus sintético. La revisión v0.3.0-dev pasó la comprobación de manifiesto offline, las pruebas JVM y la compilación de APK en [CI #4](https://github.com/iyarigomez88-byte/Usb/actions/runs/51305653925). Las pruebas físicas Android SQLite/Keystore quedan por verificar.
-- Sigue pendiente el índice consultable Room/SQLite, checkpoints durante una pasada, pruebas de proceso terminado, revocación y hardware. Una sesión reanudada no es un snapshot del medio. [Comparativa técnica](docs/reference-comparison.md).
+- v0.4 implementa catálogo RAM de todos los archivos observados, búsqueda exacta/parcial/extensión, ranking, paginación y persistencia cifrada SQLite opcional (clave independiente del checkpoint). Incluye el catálogo en checkpoint v2, admite v1 con cobertura parcial explícita. Nuevas pruebas unitarias propuestas; comprobar ejecución de CI del commit. Siguen pendientes índice SQL/FTS si los benchmarks lo justifican, invalidación incremental, checkpoints durante una pasada, pruebas de proceso terminado, revocación y hardware. Una sesión reanudada no es un snapshot del medio. [Comparativa técnica](docs/reference-comparison.md).
 - Ninguna puerta de calidad se da por cerrada. El estado del roadmap diferencia código, CI y hardware.
 
 ## 2. Fase 0 — Discovery & Hardware Proof
@@ -69,7 +69,7 @@ flowchart LR
 
 - [ ] USBC-101 — Definir interfaces SourceAdapter, ScanUseCase, CandidateClassifier, API de dominio Kotlin, autorización, resultados tipados y eventos. Sin dependencia HTTP ni MCP.
 - [ ] USBC-102 — Enumeración iterativa, bounded concurrency, estados de job y cancelación cooperativa.
-- [ ] USBC-103 — Implementar consulta por nombre exacto, texto parcial case-insensitive y extensión.
+- [ ] USBC-103 — Implementar consulta por nombre exacto, texto parcial case-insensitive y extensión. Código de catálogo v0.4 disponible; falta validación en dispositivo.
 - [ ] USBC-104 — Presets locales y explicables de archivos candidatos de respaldo.
 - [ ] USBC-105 — UI de progreso por contadores, lista paginada y motivo de coincidencia.
 - [ ] USBC-106 — Revisión local del original por gesto explícito; no extraer, copiar ni mostrar códigos en notificaciones.
@@ -93,8 +93,8 @@ flowchart LR
 
 **Objetivo:** soportar almacenamiento grande con uso de memoria acotado y reanudación.
 
-- [ ] USBC-201 — Añadir Room, esquema, migraciones e índices; definir política de cifrado local y backups.
-- [ ] USBC-202 — Implementar paginación, batching transaccional y checkpoints de cola.
+- [ ] USBC-201 — Evaluar Room/FTS tras medidas; catálogo RAM con persistencia SQLite cifrada implementado en v0.4; verificar migraciones, memoria, cifrado y backups.
+- [ ] USBC-202 — Paginación del catálogo y checkpoint transaccional entre pasadas implementados; validar carga, fallos y límites en dispositivo.
 - [ ] USBC-203 — Persistir estados e identificación de origen; validar tras reinicio y reconexión.
 - [ ] USBC-204 — Detectar duplicados, ciclos, IDs inválidos y metadatos nulos.
 - [ ] USBC-205 — Manejar cambio de archivos durante el análisis sin prometer snapshot consistente.

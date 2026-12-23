@@ -81,6 +81,8 @@ class ScanSession internal constructor(private val sourceKey: String, private va
     private var passes = 0
     private var terminal = false
     private var lastResult: ScanResult? = null
+    var catalog = MetadataCatalog(sourceKey, rootId)
+        private set
 
     init { require(rootId.isNotBlank() && rootId.length <= minOf(1024, limits.maxIdentityChars) && sourceKey.length in 1..8192) }
 
@@ -150,6 +152,7 @@ class ScanSession internal constructor(private val sourceKey: String, private va
                             queue.add(Folder(entry.id, join(folder.location, name.take(160)), folder.depth + 1))
                         }
                     } else {
+                        catalog.add(entry.id, name, join(folder.location, name), entry.size)
                         val reason = CandidateClassifier.reason(entry.copy(name = name), request)
                         if (reason != null) {
                             matched++
@@ -203,6 +206,7 @@ class ScanSession internal constructor(private val sourceKey: String, private va
         }
         val result = ScanResult(state, progress(), findings.sortedBy { it.priority }, flags.toSet(), !terminal, passes > 1)
         lastResult = result
+        catalog.updateCoverage(result)
         return result
     }
     /** Formato binario versionado, exclusivamente metadatos. El adaptador debe cifrar la salida.
@@ -211,7 +215,7 @@ class ScanSession internal constructor(private val sourceKey: String, private va
     fun writeCheckpoint(output: java.io.OutputStream) {
         require(!terminal && lastResult?.canResume == true)
         val out = java.io.DataOutputStream(output)
-        out.writeInt(0x55534243); out.writeInt(1)
+        out.writeInt(0x55534243); out.writeInt(2)
         out.writeUTF(sourceKey); out.writeUTF(rootId)
         out.writeUTF(request.preset.name); out.writeUTF(request.term); out.writeUTF(request.extension)
         listOf(limits.maxEntries, limits.maxDirectories, limits.maxDepth, limits.maxResults,
@@ -234,6 +238,7 @@ class ScanSession internal constructor(private val sourceKey: String, private va
             out.writeBoolean(f.size != null); f.size?.let(out::writeLong)
             out.writeUTF(f.reason); out.writeInt(f.priority)
         }
+        catalog.writeTo(out)
         out.flush()
     }
 
@@ -243,7 +248,8 @@ class ScanSession internal constructor(private val sourceKey: String, private va
             val d = java.io.DataInputStream(input)
             fun count(max: Int): Int = d.readInt().also { require(it in 0..max) { "Invalid checkpoint count" } }
             fun str(max: Int): String = d.readUTF().also { require(it.length <= max) { "Invalid checkpoint string" } }
-            require(d.readInt() == 0x55534243 && d.readInt() == 1) { "Incompatible checkpoint" }
+            require(d.readInt() == 0x55534243) { "Incompatible checkpoint" }
+            val version = d.readInt(); require(version in 1..2) { "Incompatible checkpoint" }
             val scope = str(8192); val root = str(1024)
             require(scope == source.sourceKey && root == source.rootId) { "Checkpoint source mismatch" }
             val request = ScanRequest(Preset.valueOf(str(40)), str(120), str(32))
@@ -290,6 +296,8 @@ class ScanSession internal constructor(private val sourceKey: String, private va
                 require(session.known[id]?.directory == false && ids.add(id))
                 session.findings += Finding(id, name, relative, size, reason, priority)
             }
+            if (version == 2) session.catalog = MetadataCatalog.readFrom(source, d, requireEof = false)
+            else session.catalog.flag("PRE_V2_CHECKPOINT")
             require(d.read() == -1) { "Trailing checkpoint data" }
             session.lastResult = ScanResult(Status.PAUSED, session.progress(), session.findings.toList(),
                 session.coverageFlags.toSet(), canResume = true, resumed = true)

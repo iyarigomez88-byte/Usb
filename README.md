@@ -12,7 +12,7 @@
 El primer caso de uso es recuperar **la ubicación de respaldos propios** sin copiar unidades completas, sin enviar credenciales a la nube y sin exigir una computadora de escritorio.
 
 > [!IMPORTANT]
-> Estado real: el repositorio contiene documentación de diseño y un prototipo Android local con API Kotlin, fuente de metadatos SAF, reanudación por lotes y checkpoint cifrado opcional en SQLite. CI ha compilado el APK de debug v0.3.0-dev y ejecutado correctamente las pruebas unitarias del núcleo en [la ejecución de referencia #4](https://github.com/iyarigomez88-byte/Usb/actions/runs/51305653925). No hay todavía validación física, servidor MCP operativo ni resultados de escaneo reales. Las funciones y métricas no implementadas siguen siendo objetivos de diseño. [Guía del prototipo](docs/android-prototype.md).
+> Estado real: prototipo Android local v0.4.0-dev con API Kotlin, fuente SAF, reanudación por lotes, catálogo de metadatos consultable y checkpoint/catálogo cifrados opcionales en SQLite. La última revisión previamente verificada es v0.3.0-dev ([CI #4](https://github.com/iyarigomez88-byte/Usb/actions/runs/51305653925)); consultar [Actions](https://github.com/iyarigomez88-byte/Usb/actions) para evidencia de v0.4. No hay todavía validación física, servidor MCP operativo ni resultados de escaneo reales. Las funciones y métricas no implementadas siguen siendo objetivos de diseño. [Guía del prototipo](docs/android-prototype.md).
 
 [Roadmap técnico y criterios de aceptación →](ROADMAP.md)
 
@@ -62,7 +62,7 @@ flowchart TD
     P --> OR[Orquestador local]
     OR --> A[Adaptador SAF]
     A --> S[USB OTG / origen autorizado]
-    OR --> I[Índice local Room]
+    OR --> I[Catálogo RAM / SQLite cifrado opcional]
     OR --> R[Clasificación / informes]
     R --> UI
     M[Agente autorizado] -. integración opcional .-> B[Bridge MCP autenticado]
@@ -147,7 +147,14 @@ No se promete que una memoria extraíble de capacidad comercial específica func
 
 El cuello de botella puede ser la enumeración de metadatos y las transacciones Binder del proveedor, no el ancho de banda USB.
 
-### Pipeline
+### Implementación actual v0.4
+
+- Cada archivo observado aporta metadatos al catálogo, sea o no coincidencia de la búsqueda inicial. La API Kotlin `MetadataCatalog.query(CatalogQuery)` permite consultas independientes de SAF: nombre exacto normalizado NFC/case-insensitive, extensión simple indexada, nombre parcial y extensión compuesta mediante iteración local; el preset GitHub prioriza la coincidencia exacta.
+- Páginas de 50 resultados en UI (API 1–200), total de coincidencias, archivos catalogados, exclusiones y cobertura. Límites: 100 000 archivos y 12 millones de caracteres de metadatos; no es un límite exacto de RAM. Si se supera el presupuesto, la cobertura se marca parcial. El catálogo no abre documentos ni lee bytes de archivos.
+- Guardado local voluntario independiente del checkpoint, en bloques AES-GCM almacenados en SQLite, con una clave Android Keystore separada. No se usa un índice SQL/FTS sobre los nombres en claro. Carga del catálogo reconstruye mapas en RAM; requiere elegir de nuevo el mismo árbol. Caducidad de siete días comprobada al restaurar, borrado explícito, sin sincronización ni red.
+- Checkpoint v2 incluye catálogo parcial; el lector admite v1 y avisa que archivos ya vistos en una sesión antigua no forman parte del catálogo hasta un nuevo escaneo. No garantiza frescura ni una instantánea consistente. Room/FTS, actualización incremental de subárboles y mediciones de RAM/latencia aún son trabajo futuro.
+
+### Pipeline objetivo
 
 ~~~mermaid
 flowchart LR
