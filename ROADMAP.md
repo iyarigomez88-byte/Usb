@@ -40,7 +40,7 @@ flowchart LR
 
 ### Revisión v0.4.1: fail-closed
 
-- Política de proveedor/volumen, revocación de escritura, comprobación de grants por consulta, revocación al quitar origen y confirmación de borrado local. Validación Android física pendiente; empezar con una unidad prescindible. Ver [protección estricta](docs/read-only-safety.md).
+- Política de proveedor/volumen, revocación de escritura, comprobación de grants por consulta, revocación al quitar origen y confirmación de borrado local. Ocho casos unitarios de política nuevos (46 definidos en total); [CI #6](https://github.com/iyarigomez88-byte/Usb/actions/runs/51311552104) pasó las etapas de pruebas, auditoría y APK. Validación Android física pendiente; empezar con una unidad prescindible. Ver [protección estricta](docs/read-only-safety.md).
 
 ## 2. Fase 0 — Discovery & Hardware Proof
 

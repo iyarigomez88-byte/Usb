@@ -1,8 +1,10 @@
 # Prototipo local Android — primera validación de hardware
 
-Estado: prototipo v0.4.0-dev con catálogo consultable y persistencia cifrada opcional; las etapas de pruebas JVM, manifiesto offline, compilación y publicación del APK de debug pasaron en [GitHub Actions #5](https://github.com/iyarigomez88-byte/Usb/actions/runs/51307985738). Validación física pendiente. No es una APK de producción ni una release estable.
+Estado: prototipo v0.4.1-dev (protección estricta); con catálogo consultable y persistencia cifrada opcional; las etapas de pruebas JVM, manifiesto offline, compilación y publicación del APK de debug pasaron en [GitHub Actions #5](https://github.com/iyarigomez88-byte/Usb/actions/runs/51307985738). Validación física pendiente. No es una APK de producción ni una release estable.
 
-APK actual v0.4.0-dev: [GitHub Actions #5](https://github.com/iyarigomez88-byte/Usb/actions/runs/51307985738). Descargar usb-c-bridge-debug, extraer app-debug.apk. Artefacto del commit aade389a0074889436a59737e6f65fe40b35cce9, disponible hasta el 23 de marzo de 2027 según GitHub.
+APK actual v0.4.1-dev: [GitHub Actions #6](https://github.com/iyarigomez88-byte/Usb/actions/runs/51311552104), artefacto usb-c-bridge-debug. Etapas de pruebas, auditoría y compilación exitosas; commit 914fa683c2fcc8be84d86983f74399c3fd35db0d. No es una versión de producción.
+
+APK anterior v0.4.0-dev: [GitHub Actions #5](https://github.com/iyarigomez88-byte/Usb/actions/runs/51307985738). Descargar usb-c-bridge-debug, extraer app-debug.apk. Artefacto del commit aade389a0074889436a59737e6f65fe40b35cce9, disponible hasta el 23 de marzo de 2027 según GitHub.
 
 APK de referencia anterior v0.3.0-dev y reporte unitario: [GitHub Actions #4](https://github.com/iyarigomez88-byte/Usb/actions/runs/51305653925). Descargar usb-c-bridge-debug y extraer app-debug.apk. Build del commit 589ea9d104fd12849fded851c34f864e3b49bd29, artefacto temporal hasta el 23 de marzo de 2027 según GitHub.
 

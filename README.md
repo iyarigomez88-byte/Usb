@@ -20,6 +20,8 @@ El primer caso de uso es recuperar **la ubicación de respaldos propios** sin co
 
 ## Protección estricta v0.4.1
 
+[CI #6](https://github.com/iyarigomez88-byte/Usb/actions/runs/51311552104): auditoría de código/manifiesto, pruebas JVM, compilación, inspección de permisos del APK y publicación del artefacto exitosas. Validación física pendiente.
+
 La app revoca el grant de escritura antes de consultar, verifica solo lectura y restringe el origen a un volumen extraíble comprobado del proveedor de almacenamiento del sistema. Ante incertidumbre bloquea la operación. No hay función de formateo, reparación, escritura de archivos ni shell. Android controla sus propios avisos de montaje; no aceptarlos si son destructivos. [Política, riesgos residuales y pruebas físicas](docs/read-only-safety.md).
 
 ## 1. La visión
