@@ -58,7 +58,7 @@ flowchart LR
 
 **Objetivo:** localizar candidatos propios por nombre, extensión y metadatos, completamente offline.
 
-- [ ] USBC-101 — Definir interfaces SourceAdapter, ScanUseCase, CandidateClassifier, autorización y eventos.
+- [ ] USBC-101 — Definir interfaces SourceAdapter, ScanUseCase, CandidateClassifier, API de dominio Kotlin, autorización, resultados tipados y eventos. Sin dependencia HTTP ni MCP.
 - [ ] USBC-102 — Enumeración iterativa, bounded concurrency, estados de job y cancelación cooperativa.
 - [ ] USBC-103 — Implementar consulta por nombre exacto, texto parcial case-insensitive y extensión.
 - [ ] USBC-104 — Presets locales y explicables de archivos candidatos de respaldo.
@@ -143,14 +143,14 @@ Los límites se aplican al consumo real, no solo a valores anunciados por un enc
 
 **Depende de G1, G2 y G3.** No exponer el motor de almacenamiento hasta que las políticas y salidas limitadas estén verificadas.
 
-- [ ] USBC-401 — Especificar contratos JSON Schema versionados para capacidades y errores.
+- [ ] USBC-401 — Especificar contratos JSON Schema versionados para capacidades y errores; diseñar OpenAPI para el adaptador HTTP opcional. MCP y HTTP reutilizan los mismos casos de uso.
 - [ ] USBC-402 — Introducir policy engine local con deny by default; comprobar origen, tarea, sesión, alcance y propósito.
-- [ ] USBC-403 — Implementar broker de solicitudes de trabajo, IDs opacos y autorización visible del propietario.
+- [ ] USBC-403 — Implementar broker de solicitudes de trabajo, IDs opacos, idempotencia por identidad/scope y autorización visible del propietario. Una solicitud pendiente nunca inicia trabajo sin aprobación.
 - [ ] USBC-404 — Implementar pairing temporal, embalado de mensajes autenticados, validación de sesión y revocación.
 - [ ] USBC-405 — Propuesta de relay/túnel seguro: salida desde Android, sin abrir puertos del teléfono y sin persistir datos de USB.
 - [ ] USBC-406 — Adaptador MCP en una superficie de prueba aislada y fixtures no sensibles.
 - [ ] USBC-407 — Verificar capacidad de configuración del cliente elegido desde web, incluyendo plan/permisos y método de conexión.
-- [ ] USBC-408 — Contract tests: esquemas, estados, filtros, paginación y límites de respuesta.
+- [ ] USBC-408 — Contract tests: conformidad API HTTP/MCP cuando existan, esquemas, estados, filtros, paginación, idempotencia y límites de respuesta.
 - [ ] USBC-409 — Prueba de aislamiento entre orígenes y sesiones, expiración, revocación, replay e intentos de acceso fuera de scope.
 - [ ] USBC-410 — Probar que una solicitud remota no puede leer contenido arbitrario, obtener códigos, otorgar permisos, ejecutar shell ni escribir archivos.
 - [ ] USBC-411 — End-to-end con un agente compatible y una USB de fixtures: solicitar búsqueda, confirmar localmente, recibir resumen acotado.
@@ -230,7 +230,7 @@ Una historia se considera terminada solo si:
 | ADR propuesto | Decisión |
 |---|---|
 | ADR-001 | SAF de solo lectura antes de cualquier acceso alternativo |
-| ADR-002 | Dominio independiente de Android y del proveedor de IA |
+| ADR-002 | API-first: dominio independiente de Android, HTTP, MCP y proveedor de IA |
 | ADR-003 | Índice local, por metadatos y con presupuesto |
 | ADR-004 | No exportación de contenido sensible mediante Bridge |
 | ADR-005 | Checkpoints y trazabilidad de cobertura |
