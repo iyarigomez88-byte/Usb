@@ -1,18 +1,19 @@
 # Prototipo local Android — primera validación de hardware
 
-Estado: prototipo v0.2.0-dev, **compilación CI y pruebas de dominio exitosas**; validación física pendiente. No es una APK de producción ni una release estable.
+Estado: prototipo v0.3.0-dev con checkpoint opcional; compilación de esta revisión por verificar. v0.2 pasó CI; validación física pendiente. No es una APK de producción ni una release estable.
 
-APK de debug actual v0.2.0-dev y reporte unitario: [GitHub Actions #3](https://github.com/iyarigomez88-byte/Usb/actions/runs/51303262145). Descargar usb-c-bridge-debug y extraer app-debug.apk. Artefacto temporal (vencimiento indicado por GitHub: 23 de marzo de 2027). Build ea520142ff015a3a2d86ee9ed23a373de2599775.
+APK de debug anterior v0.2.0-dev y reporte unitario: [GitHub Actions #3](https://github.com/iyarigomez88-byte/Usb/actions/runs/51303262145). Descargar usb-c-bridge-debug y extraer app-debug.apk. Artefacto temporal (vencimiento indicado por GitHub: 23 de marzo de 2027). Build ea520142ff015a3a2d86ee9ed23a373de2599775.
 
 APK de debug de la revisión anterior v0.1 y reporte unitario: [GitHub Actions — ejecución exitosa #2](https://github.com/iyarigomez88-byte/Usb/actions/runs/51300564403). En Artifacts, descargar usb-c-bridge-debug (ZIP) y extraer app-debug.apk. El artefacto es temporal; GitHub indica vencimiento el 23 de marzo de 2027. Build del commit 2c2994a1a81f396e3e1222207c464ccc69b742de.
 
 ## Uso esperado
 
 1. Conectar USB mediante OTG, confirmar que Android la reconoce. No formatear ni conceder permisos amplios para resolver problemas de compatibilidad.
-2. Abrir USB-C Bridge, pulsar **Seleccionar carpeta USB** y seleccionar un árbol accesible en el selector del sistema. Solo se utiliza el permiso de lectura de la sesión; no se guarda el URI ni el índice en disco.
+2. Abrir USB-C Bridge, pulsar **Seleccionar carpeta USB** y seleccionar un árbol accesible en el selector del sistema. Solo se utiliza el permiso de lectura de la sesión. Por defecto no se guarda el URI ni el índice en disco.
 3. Elegir búsqueda de respaldos GitHub, filtros de nombre/extensión o listado. Iniciar el escaneo y mantener la app visible.
 4. Consultar coincidencias por ubicación relativa. No se comprueba la validez de credenciales. No se leen los bytes de los archivos. Los resultados se muestran en la UI local con capturas bloqueadas; revisar el original con el explorador propio de Android.
 5. **Pausar y conservar progreso** y **Reanudar búsqueda anterior** mantienen la sesión en RAM mientras vive la pantalla. Ante desconexión, reconecta la misma USB, selecciona exactamente el mismo árbol y reanuda. Cambiar de origen o iniciar otra búsqueda elimina la sesión anterior. Quitar origen borra la vista y referencia de la app; no revoca el permiso temporal antes de finalizar la sesión. No se puede garantizar que el medio no haya cambiado entre pasadas.
+6. Si eliges **Guardar último checkpoint cifrado**, se guarda el progreso de una pasada parcial en SQLite privado del teléfono. Tras cerrar la aplicación, selecciona exactamente el mismo árbol USB y pulsa **Restaurar checkpoint y continuar**. Activa el guardado para actualizar las siguientes pasadas. El checkpoint anterior se reemplaza al confirmar una nueva transacción; al finalizar una búsqueda con el guardado activo se elimina.
 
 ## Compilación
 
@@ -29,10 +30,10 @@ El debug APK se genera en `android/app/build/outputs/apk/debug/app-debug.apk`. P
 - Views nativas en esta fase G0 en vez de Compose, para reducir dependencias mientras se prueba el acceso SAF. Compose y Room son evolución planificada.
 - No se solicitan permisos de red, almacenamiento general ni escritura; se consultan exclusivamente columnas del proveedor SAF.
 - Límites: 200 000 IDs nuevos, 10 000 carpetas, profundidad 100, 200 resultados visibles; una pasada admite 25 000 IDs nuevos y 400 000 filas del proveedor. El presupuesto de identidades es 8 millones de caracteres, con IDs individuales de hasta 1 024 caracteres; no equivale a un límite exacto de memoria. Las coincidencias de nombre exacto GitHub tienen prioridad. El motor etiqueta cobertura parcial, carga pendiente y límites superados.
-- El prototipo mantiene cola/IDs en RAM y reanuda una carpeta incompleta, deduplicando. **No** implementa reanudación persistente, SQLite ni lectura de comprimidos. Rotación/cierre del proceso pierde la sesión. La app no tiene acceso directo a Internet; elegir únicamente un proveedor local USB para búsquedas offline.
+- El prototipo mantiene cola/IDs en RAM y reanuda una carpeta incompleta, deduplicando. Con el guardado opcional añade checkpoints SQLite cifrados por bloques de 128 KiB, con presupuesto de formato de 64 MiB y clave generada en Android Keystore; se guardan solo tras pasar/pausar. Sin esa opción, rotación/cierre del proceso pierde la sesión. El borrado elimina clave y base, no promete sobrescritura de flash. La caducidad de siete días se evalúa al restaurar, sin servicio en segundo plano. El índice de metadatos consultable y lectura de comprimidos siguen pendientes. La app no tiene acceso directo a Internet; elegir únicamente un proveedor local USB para búsquedas offline.
 - Los avisos de datos nulos, IDs inconsistentes, alias, carga incompleta y límites se tratan como cobertura parcial, nunca como prueba de ausencia del archivo.
 - El escaneo es de nombres/metadatos; un archivo genérico o comprimido puede no aparecer en el preset GitHub. Usar búsqueda personalizada para extensiones de interés.
 - La compatibilidad FAT32/exFAT/NTFS depende del proveedor Android/dispositivo; no se intenta montar o alterar la USB.
 - Criterios de validación física: selección real de carpeta OTG, revocación, desconexión, cancelación, cambio de origen, comparación de resultados con fixture y verificación de que no hubo escrituras.
 
-Ver [roadmap](../ROADMAP.md). G0/G1 permanecen pendientes hasta pruebas reales. La compilación y las pruebas de dominio de la revisión actual pasaron en CI #3.
+Ver [roadmap](../ROADMAP.md). G0/G1 permanecen pendientes hasta pruebas reales. La v0.2 compiló en CI #3; comprobar nueva ejecución para v0.3 y realizar pruebas físicas de persistencia y cifrado.

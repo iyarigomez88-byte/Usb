@@ -12,7 +12,7 @@
 El primer caso de uso es recuperar **la ubicación de respaldos propios** sin copiar unidades completas, sin enviar credenciales a la nube y sin exigir una computadora de escritorio.
 
 > [!IMPORTANT]
-> Estado real: el repositorio contiene documentación de diseño y un prototipo Android local con API Kotlin, fuente de metadatos SAF y reanudación en memoria por lotes. CI ha compilado el APK de debug v0.2.0-dev y ejecutado correctamente las pruebas unitarias del núcleo en [la ejecución de referencia #3](https://github.com/iyarigomez88-byte/Usb/actions/runs/51303262145). No hay todavía validación física, servidor MCP operativo ni resultados de escaneo reales. Las funciones y métricas no implementadas siguen siendo objetivos de diseño. [Guía del prototipo](docs/android-prototype.md).
+> Estado real: el repositorio contiene documentación de diseño y un prototipo Android local con API Kotlin, fuente de metadatos SAF, reanudación por lotes y checkpoint cifrado opcional en SQLite. CI ha compilado el APK de debug v0.2.0-dev y ejecutado correctamente las pruebas unitarias del núcleo en [la ejecución de referencia #3](https://github.com/iyarigomez88-byte/Usb/actions/runs/51303262145). No hay todavía validación física, servidor MCP operativo ni resultados de escaneo reales. Las funciones y métricas no implementadas siguen siendo objetivos de diseño. [Guía del prototipo](docs/android-prototype.md).
 
 [Roadmap técnico y criterios de aceptación →](ROADMAP.md)
 
@@ -308,13 +308,15 @@ Adoptaremos controles de OWASP MASVS como referencia de verificación, no como d
 
 No se lanzará una API pagada como dependencia del MVP. GitHub alojará código y documentación, no los archivos de almacenamiento del usuario. La licencia de código queda pendiente de elección expresa; la visibilidad pública no equivale a una licencia open source.
 
-### Hardening v0.2 — estado del prototipo
+### Hardening v0.3 — estado del prototipo
 
-La sesión conserva en RAM la cola y las identidades vistas. Cuando un lote se pausa o el proveedor devuelve una carpeta incompleta, se vuelve a enumerar esa carpeta y se deduplican resultados. La continuidad exige el mismo árbol SAF; si el usuario cambia la unidad, debe comenzar una sesión nueva. No se guardan rutas, nombres ni IDs en disco. Se distinguen resultados completos, parciales, pausados y cancelados. Los límites protegen el crecimiento de la sesión, sin prometer una cantidad fija de memoria en un proveedor real.
+La sesión conserva en RAM la cola y las identidades vistas. Cuando un lote se pausa o el proveedor devuelve una carpeta incompleta, se vuelve a enumerar esa carpeta y se deduplican resultados. La continuidad exige el mismo árbol SAF; si el usuario cambia la unidad, debe comenzar una sesión nueva. Por defecto no se guardan rutas, nombres ni IDs en disco. Desde v0.3 el propietario puede activar un único checkpoint local cifrado que sí contiene metadatos necesarios para reanudar, nunca cuerpos de archivos. Se distinguen resultados completos, parciales, pausados y cancelados. Los límites protegen el crecimiento de la sesión, sin prometer una cantidad fija de memoria en un proveedor real.
 
 La cancelación del proveedor se solicita fuera del hilo de UI y los nombres candidatos exactos tienen prioridad frente a resultados genéricos. La app no abre cuerpos de archivos. Un proveedor remoto elegido en el selector puede tener comportamiento de red propio: para trabajar offline debe elegirse almacenamiento USB local.
 
-La indexación SQLite y los checkpoints resistentes al cierre del proceso siguen pendientes.
+El checkpoint opcional usa SQLite transaccional, bloques AES-256-GCM con clave Android Keystore y formato binario versionado. Solo se guarda entre pasadas; una interrupción abrupta puede perder la pasada actual, no debería perder la última transacción confirmada. Se vuelve a seleccionar el mismo árbol SAF para restaurar. El checkpoint caduca a los 7 días al intentar restaurarlo y puede borrarse desde la UI. No se promete borrado físico de flash ni resistencia ante un sistema comprometido.
+
+La API de consulta indexada de metadatos (Room/SQLite o equivalente) continúa pendiente; un checkpoint transaccional no es un índice de búsqueda. El cifrado por bloques se valida en JVM con claves sintéticas; SQLite/Keystore, apagado y restauración requieren pruebas Android reales. Ver [comparativa técnica y decisiones](docs/reference-comparison.md).
 
 ## 9. Experiencia MVP
 

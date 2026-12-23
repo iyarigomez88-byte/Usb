@@ -26,7 +26,7 @@ data class ScanLimits(val maxEntries: Int = 200_000, val maxDirectories: Int = 1
                       val maxIdentityChars: Int = 8_000_000) {
     init {
         require(maxEntries in 1..200_000 && maxDirectories in 1..10_000 && maxDepth in 0..100 && maxResults in 1..200)
-        require(maxNewEntriesPerPass > 0 && maxRowsPerPass > 0 && maxIdentityChars in 1..8_000_000)
+        require(maxNewEntriesPerPass in 1..200_000 && maxRowsPerPass in 1..400_000 && maxIdentityChars in 1..8_000_000)
     }
 }
 data class Finding(val id: String, val name: String, val relativeLocation: String, val size: Long?, val reason: String, val priority: Int = 0)
@@ -82,7 +82,7 @@ class ScanSession internal constructor(private val sourceKey: String, private va
     private var terminal = false
     private var lastResult: ScanResult? = null
 
-    init { require(rootId.isNotBlank() && rootId.length <= 1024 && sourceKey.length in 1..8192) }
+    init { require(rootId.isNotBlank() && rootId.length <= minOf(1024, limits.maxIdentityChars) && sourceKey.length in 1..8192) }
 
     private fun progress() = ScanProgress(visited, directories, matched, skipped, examined, queue.size, duplicates)
     private fun join(parent: String, name: String): String = (if (parent.isEmpty()) name else "$parent / $name").takeLast(1200)
@@ -205,6 +205,98 @@ class ScanSession internal constructor(private val sourceKey: String, private va
         lastResult = result
         return result
     }
+    /** Formato binario versionado, exclusivamente metadatos. El adaptador debe cifrar la salida.
+     * Solo checkpoints reanudables entre pasadas; nunca serialización Java de objetos. */
+    @Synchronized
+    fun writeCheckpoint(output: java.io.OutputStream) {
+        require(!terminal && lastResult?.canResume == true)
+        val out = java.io.DataOutputStream(output)
+        out.writeInt(0x55534243); out.writeInt(1)
+        out.writeUTF(sourceKey); out.writeUTF(rootId)
+        out.writeUTF(request.preset.name); out.writeUTF(request.term); out.writeUTF(request.extension)
+        listOf(limits.maxEntries, limits.maxDirectories, limits.maxDepth, limits.maxResults,
+            limits.maxNewEntriesPerPass, limits.maxRowsPerPass, limits.maxIdentityChars).forEach(out::writeInt)
+        listOf(visited, directories, discoveredDirectories, matched, skipped, passes).forEach(out::writeInt)
+        out.writeLong(examined); out.writeLong(duplicates)
+        out.writeInt(coverageFlags.size); coverageFlags.forEach(out::writeUTF)
+        out.writeInt(known.size)
+        for ((id, identity) in known) {
+            out.writeUTF(id); out.writeBoolean(identity.directory)
+            // Para archivos solo se necesita la identidad y tipo, no el padre repetido.
+            val parent = if (identity.directory) identity.parent else null
+            out.writeBoolean(parent != null); if (parent != null) out.writeUTF(parent)
+        }
+        out.writeInt(queue.size)
+        for (folder in queue) { out.writeUTF(folder.id); out.writeUTF(folder.location); out.writeInt(folder.depth) }
+        out.writeInt(findings.size)
+        for (f in findings) {
+            out.writeUTF(f.id); out.writeUTF(f.name); out.writeUTF(f.relativeLocation)
+            out.writeBoolean(f.size != null); f.size?.let(out::writeLong)
+            out.writeUTF(f.reason); out.writeInt(f.priority)
+        }
+        out.flush()
+    }
+
+    companion object {
+        /** El lector debe provenir de almacenamiento autenticado; se vuelve a comprobar el alcance. */
+        fun restoreCheckpoint(source: ReadOnlySource, input: java.io.InputStream): ScanSession {
+            val d = java.io.DataInputStream(input)
+            fun count(max: Int): Int = d.readInt().also { require(it in 0..max) { "Invalid checkpoint count" } }
+            fun str(max: Int): String = d.readUTF().also { require(it.length <= max) { "Invalid checkpoint string" } }
+            require(d.readInt() == 0x55534243 && d.readInt() == 1) { "Incompatible checkpoint" }
+            val scope = str(8192); val root = str(1024)
+            require(scope == source.sourceKey && root == source.rootId) { "Checkpoint source mismatch" }
+            val request = ScanRequest(Preset.valueOf(str(40)), str(120), str(32))
+            val limits = ScanLimits(d.readInt(), d.readInt(), d.readInt(), d.readInt(), d.readInt(), d.readInt(), d.readInt())
+            val session = ScanSession(scope, root, request, limits)
+            session.visited = count(limits.maxEntries)
+            session.directories = count(limits.maxDirectories)
+            session.discoveredDirectories = count(limits.maxDirectories)
+            session.matched = count(session.visited)
+            session.skipped = count(Int.MAX_VALUE)
+            session.passes = count(Int.MAX_VALUE - 1)
+            require(session.passes > 0 && session.discoveredDirectories >= 1 && session.directories <= session.discoveredDirectories)
+            session.examined = d.readLong(); session.duplicates = d.readLong()
+            require(session.examined >= session.visited && session.duplicates in 0..session.examined)
+            repeat(count(16)) { session.coverageFlags += str(64) }
+            session.known.clear(); session.identityChars = 0
+            val n = count(limits.maxEntries + 1)
+            require(n == session.visited + 1)
+            repeat(n) {
+                val id = str(1024); require(id.isNotBlank() && id !in session.known)
+                val directory = d.readBoolean()
+                val parent = if (d.readBoolean()) str(1024) else null
+                session.identityChars += id.length
+                require(session.identityChars <= limits.maxIdentityChars)
+                session.known[id] = Identity(parent, directory)
+            }
+            require(session.known[root] == Identity(null, true))
+            session.queue.clear()
+            val pending = count(limits.maxDirectories)
+            require(pending > 0 && session.directories + pending == session.discoveredDirectories)
+            val queued = hashSetOf<String>()
+            repeat(pending) {
+                val id = str(1024); val location = str(1200); val depth = count(limits.maxDepth)
+                require(session.known[id]?.directory == true && queued.add(id))
+                session.queue.add(Folder(id, location, depth))
+            }
+            val found = count(limits.maxResults)
+            require(found <= session.matched)
+            val ids = hashSetOf<String>()
+            repeat(found) {
+                val id = str(1024); val name = str(200); val relative = str(1200)
+                val size = if (d.readBoolean()) d.readLong().also { require(it >= 0) } else null
+                val reason = str(256); val priority = count(2)
+                require(session.known[id]?.directory == false && ids.add(id))
+                session.findings += Finding(id, name, relative, size, reason, priority)
+            }
+            require(d.read() == -1) { "Trailing checkpoint data" }
+            session.lastResult = ScanResult(Status.PAUSED, session.progress(), session.findings.toList(),
+                session.coverageFlags.toSet(), canResume = true, resumed = true)
+            return session
+        }
+    }
+
 }
 
 class ScanEngine(private val limits: ScanLimits = ScanLimits()) {

@@ -22,7 +22,7 @@ flowchart LR
 |---|---|---|---|
 | 0 | Prueba física de acceso de lectura | P0 | Prototipo compilado; prueba física pendiente |
 | 1 | APK local con búsqueda por metadatos | P0 | Implementación parcial; validación pendiente |
-| 2 | Índice persistente y reanudación fiable | P1 | En desarrollo: reanudación en RAM |
+| 2 | Índice persistente y reanudación fiable | P1 | En desarrollo: checkpoint SQLite cifrado implementado; validación física pendiente |
 | 3 | Inspección acotada de contenedores y hardening | P1 | Pendiente |
 | 4 | Broker de capacidades y MCP opcional | P2 | Pendiente |
 | 5 | Distribución segura y mantenimiento | P2 | Pendiente |
@@ -34,7 +34,8 @@ flowchart LR
 - El primer APK de prototipo compiló y pasó las pruebas de dominio en [CI #2](https://github.com/iyarigomez88-byte/Usb/actions/runs/51300564403).
 - La revisión v0.2 añade sesiones por árbol SAF, reanudación de carpeta incompleta en memoria, deduplicación, presupuestos de entradas/filas/identidades y prioridad de coincidencias exactas.
 - Pruebas JVM añadidas: desconexión simulada, fallo de proveedor, carga parcial, cancelación, origen distinto, límites, conflictos de ID y corpus sintético de 100 000 entradas. La revisión v0.2.0-dev pasó las pruebas de dominio, verificación del manifiesto offline y compilación de APK en [CI #3](https://github.com/iyarigomez88-byte/Usb/actions/runs/51303262145). El corpus sintético valida lógica y límites, no rendimiento físico.
-- Sigue pendiente el checkpoint transaccional persistente, Room/SQLite, reanudación después de cierre/reinicio, cifrado y la validación física. Una sesión reanudada no es un snapshot del medio.
+- v0.3 incorpora checkpoint transaccional SQLite opt-in y cifrado por bloques AES-GCM; se registra progreso entre pasadas y se puede reautorizar el mismo árbol para restaurar tras cierre/reinicio. Se añadieron pruebas JVM de roundtrip del formato, origen incorrecto, truncación, alteración, autenticación de bloques y corpus sintético. CI de esta revisión y pruebas Android SQLite/Keystore quedan por verificar.
+- Sigue pendiente el índice consultable Room/SQLite, checkpoints durante una pasada, pruebas de proceso terminado, revocación y hardware. Una sesión reanudada no es un snapshot del medio. [Comparativa técnica](docs/reference-comparison.md).
 - Ninguna puerta de calidad se da por cerrada. El estado del roadmap diferencia código, CI y hardware.
 
 ## 2. Fase 0 — Discovery & Hardware Proof

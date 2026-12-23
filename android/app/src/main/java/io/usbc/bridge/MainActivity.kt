@@ -15,6 +15,7 @@ import android.view.WindowInsets
 import android.view.WindowManager
 import android.widget.ArrayAdapter
 import android.widget.Button
+import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -33,6 +34,10 @@ class MainActivity : Activity() {
     private val cancellationExecutor = Executors.newSingleThreadExecutor()
     private var session: ScanSession? = null
     private var resumable = false
+    private val checkpointStore by lazy { EncryptedCheckpointStore(applicationContext) }
+    private lateinit var rememberCheckpoint: CheckBox
+    private lateinit var restoreCheckpointButton: Button
+    private lateinit var eraseCheckpointButton: Button
     private lateinit var selectButton: Button
     private lateinit var scanButton: Button
     private lateinit var cancelButton: Button
@@ -77,7 +82,13 @@ class MainActivity : Activity() {
         scanButton = button("Iniciar nueva búsqueda") { startScan(false) }; body.addView(scanButton)
         resumeButton = button("Reanudar búsqueda anterior") { startScan(true) }; body.addView(resumeButton)
         cancelButton = button("Pausar y conservar progreso") { requestCancel() }; body.addView(cancelButton)
-        body.addView(label("El progreso se conserva únicamente mientras esta pantalla y su proceso sigan activos. Una nueva búsqueda lo sustituye.", 13))
+        body.addView(label("Sin guardado opcional, el progreso solo vive en memoria. Una nueva búsqueda sustituye la sesión en pantalla.", 13))
+        rememberCheckpoint = CheckBox(this).apply {
+            text = "Guardar último checkpoint cifrado en este teléfono (opcional)"; setTextColor(Color.rgb(226, 237, 232)); isChecked = false
+        }; body.addView(rememberCheckpoint)
+        body.addView(label("Guarda metadatos, no cuerpos de archivos. Un checkpoint reemplaza al anterior; caduca a los 7 días al intentar restaurarlo. Vuelve a elegir la misma USB al restaurar.", 13))
+        restoreCheckpointButton = button("Restaurar checkpoint y continuar") { startScan(false, restore = true) }; body.addView(restoreCheckpointButton)
+        eraseCheckpointButton = button("Borrar checkpoint guardado") { eraseCheckpoint() }; body.addView(eraseCheckpointButton)
         clearButton = button("Limpiar resultados y quitar origen") { reset() }; body.addView(clearButton)
         status = label("Esperando autorización local.", 16, true); body.addView(status)
         results = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }; body.addView(results)
@@ -96,6 +107,8 @@ class MainActivity : Activity() {
     private fun syncButtons() {
         selectButton.isEnabled = !running; scanButton.isEnabled = !running && source != null
         resumeButton.isEnabled = !running && source != null && resumable && session != null
+        restoreCheckpointButton.isEnabled = !running && source != null; eraseCheckpointButton.isEnabled = !running
+        rememberCheckpoint.isEnabled = !running
         cancelButton.isEnabled = running; clearButton.isEnabled = !running; mode.isEnabled = !running; term.isEnabled = !running; extent.isEnabled = !running
     }
     private fun selectSource() {
@@ -121,23 +134,27 @@ class MainActivity : Activity() {
         status.text = if (sameScope && resumable) "Origen seleccionado de nuevo. Confirma que corresponde a la misma USB antes de reanudar." else "Lista para buscar."
         syncButtons()
     }
-    private fun startScan(resume: Boolean) {
+    private fun startScan(resume: Boolean, restore: Boolean = false) {
         val uri = source ?: return
         if (running) return
         val previous = if (resume && resumable) session else null
         if (resume && previous == null) return
         val preset = when (mode.selectedItemPosition) { 0 -> Preset.GITHUB_BACKUP; 1 -> Preset.CUSTOM; else -> Preset.ALL_FILES }
-        val request = if (previous != null) null else try { ScanRequest(preset, term.text.toString(), extent.text.toString()) } catch (_: IllegalArgumentException) {
+        val request = if (previous != null || restore) null else try { ScanRequest(preset, term.text.toString(), extent.text.toString()) } catch (_: IllegalArgumentException) {
             status.text = "Introduce un nombre o una extensión válida para la búsqueda personalizada."; return
         }
+        // Restaurar es una acción explícita, pero guardar nuevas pasadas sigue siendo opt-in.
+        val saveRequested = rememberCheckpoint.isChecked
         val flag = AtomicBoolean(false); val token = CancellationSignal(); cancel = flag; signal = token
-        if (previous == null) { session = null; resumable = false; results.removeAllViews() }
+        if (previous == null && !restore) { session = null; resumable = false; results.removeAllViews() }
         running = true; syncButtons(); status.text = "Escaneando metadatos… Mantén la app abierta."
         executor.execute {
-            val (activeSession, result) = try {
+            val (activeSession, result, checkpointNotice) = try {
                 val adapter = SafSource(contentResolver, uri, token)
                 var lastUpdate = 0L
-                val active = previous ?: ScanEngine().newSession(adapter, requireNotNull(request))
+                val active = if (restore) {
+                    checkpointStore.restore(adapter) ?: throw IllegalStateException("No checkpoint")
+                } else previous ?: ScanEngine().newSession(adapter, requireNotNull(request))
                 val scanResult = active.run(adapter, { flag.get() }) { p ->
                     val now = SystemClock.elapsedRealtime()
                     if (now - lastUpdate >= 250) {
@@ -145,11 +162,17 @@ class MainActivity : Activity() {
                         runOnUiThread { if (!isDestroyed && running && !flag.get()) status.text = describe(p) }
                     }
                 }
-                active to scanResult
+                val notice = if (saveRequested) {
+                    try {
+                        if (scanResult.canResume) { checkpointStore.save(active); "Checkpoint cifrado confirmado en el teléfono." }
+                        else { checkpointStore.clear(); "Sesión finalizada; checkpoint anterior eliminado." }
+                    } catch (_: Exception) { "No fue posible actualizar el checkpoint. La sesión actual sigue en memoria." }
+                } else if (restore) "No se guardó el nuevo progreso: activa el guardado opcional si lo deseas." else ""
+                Triple(active, scanResult, notice)
             } catch (_: Exception) {
-                runOnUiThread { if (!isDestroyed) { running = false; signal = null; cancel = null; status.text = "No se pudo acceder al origen. Reconecta la USB y selecciona otra vez la carpeta."; syncButtons() } }; return@execute
+                runOnUiThread { if (!isDestroyed) { running = false; signal = null; cancel = null; status.text = if (restore) "No se pudo restaurar: verifica la misma carpeta USB, caducidad y clave del dispositivo. Puedes iniciar una nueva búsqueda o borrar el checkpoint." else "No se pudo acceder al origen. Reconecta la USB y selecciona otra vez la carpeta."; syncButtons() } }; return@execute
             }
-            runOnUiThread { if (!isDestroyed) { session = activeSession; resumable = result.canResume; render(result) } }
+            runOnUiThread { if (!isDestroyed) { session = activeSession; resumable = result.canResume; render(result); if (checkpointNotice.isNotEmpty()) status.append("\n$checkpointNotice") } }
         }
     }
     private fun describe(p: ScanProgress) = "Vistos: ${p.visited} · Carpetas: ${p.directories}\nCoincidencias: ${p.matched} · Omitidos: ${p.skipped}\nCarpetas pendientes: ${p.pendingDirectories} · Filas consultadas: ${p.examinedRows}"
@@ -178,6 +201,17 @@ class MainActivity : Activity() {
         val token = signal ?: return
         // No ejecutar Binder/cancelación del proveedor en el hilo de interfaz.
         cancellationExecutor.execute { runCatching { token.cancel() } }
+    }
+    private fun eraseCheckpoint() {
+        if (running) return
+        running = true; syncButtons(); cancelButton.isEnabled = false; status.text = "Borrando checkpoint local…"
+        executor.execute {
+            val ok = runCatching { checkpointStore.clear() }.isSuccess
+            runOnUiThread { if (!isDestroyed) {
+                running = false; rememberCheckpoint.isChecked = false; syncButtons()
+                status.text = if (ok) "Checkpoint guardado y clave eliminados. El progreso en memoria, si existe, no se altera." else "No se pudo confirmar el borrado. Inténtalo nuevamente."
+            } }
+        }
     }
     private fun reset() {
         source = null; session = null; resumable = false; results.removeAllViews(); sourceLabel.text = "Sin carpeta seleccionada"; status.text = "Resultados locales eliminados de la pantalla."; syncButtons()
