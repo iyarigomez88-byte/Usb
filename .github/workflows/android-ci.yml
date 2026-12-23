@@ -22,6 +22,17 @@ jobs:
         uses: android-actions/setup-android@v4
         with:
           packages: 'platform-tools platforms;android-36 build-tools;35.0.0'
+      - name: Verify offline manifest contract
+        run: |
+          python3 - <<'PY'
+          from xml.etree import ElementTree as ET
+          root = ET.parse('android/app/src/main/AndroidManifest.xml').getroot()
+          ns = '{http://schemas.android.com/apk/res/android}'
+          assert not any(e.tag.startswith('uses-permission') for e in root), 'Offline app must not request permissions in its manifest'
+          app = root.find('application')
+          assert app is not None and app.get(ns + 'allowBackup') == 'false'
+          assert app.get(ns + 'usesCleartextTraffic') == 'false'
+          PY
       - name: Unit tests and debug APK
         working-directory: android
         run: gradle --no-daemon :core-domain:test :app:assembleDebug

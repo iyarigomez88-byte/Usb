@@ -20,14 +20,22 @@ flowchart LR
 
 | Fase | Entregable | Prioridad | Estado |
 |---|---|---|---|
-| 0 | Prueba física de acceso de lectura | P0 | Pendiente |
-| 1 | APK local con búsqueda por metadatos | P0 | Pendiente |
-| 2 | Índice persistente y reanudación fiable | P1 | Pendiente |
+| 0 | Prueba física de acceso de lectura | P0 | Prototipo compilado; prueba física pendiente |
+| 1 | APK local con búsqueda por metadatos | P0 | Implementación parcial; validación pendiente |
+| 2 | Índice persistente y reanudación fiable | P1 | En desarrollo: reanudación en RAM |
 | 3 | Inspección acotada de contenedores y hardening | P1 | Pendiente |
 | 4 | Broker de capacidades y MCP opcional | P2 | Pendiente |
 | 5 | Distribución segura y mantenimiento | P2 | Pendiente |
 
 **P0:** necesario para resolver el primer caso de uso. **P1:** fiabilidad y seguridad ampliada. **P2:** interoperabilidad y producto distribuible. Una puerta no se abre solo porque se haya agotado el tiempo estimado.
+
+### Evidencia y estado del hardening v0.2.0-dev
+
+- El primer APK de prototipo compiló y pasó las pruebas de dominio en [CI #2](https://github.com/iyarigomez88-byte/Usb/actions/runs/51300564403).
+- La revisión v0.2 añade sesiones por árbol SAF, reanudación de carpeta incompleta en memoria, deduplicación, presupuestos de entradas/filas/identidades y prioridad de coincidencias exactas.
+- Pruebas JVM añadidas: desconexión simulada, fallo de proveedor, carga parcial, cancelación, origen distinto, límites, conflictos de ID y corpus sintético de 100 000 entradas. La compilación de esta revisión debe verificarse en CI antes de declarar resultados.
+- Sigue pendiente el checkpoint transaccional persistente, Room/SQLite, reanudación después de cierre/reinicio, cifrado y la validación física. Una sesión reanudada no es un snapshot del medio.
+- Ninguna puerta de calidad se da por cerrada. El estado del roadmap diferencia código, CI y hardware.
 
 ## 2. Fase 0 — Discovery & Hardware Proof
 

@@ -30,9 +30,13 @@ class MainActivity : Activity() {
     private var cancel: AtomicBoolean? = null
     private var signal: CancellationSignal? = null
     private val executor = Executors.newSingleThreadExecutor()
+    private val cancellationExecutor = Executors.newSingleThreadExecutor()
+    private var session: ScanSession? = null
+    private var resumable = false
     private lateinit var selectButton: Button
     private lateinit var scanButton: Button
     private lateinit var cancelButton: Button
+    private lateinit var resumeButton: Button
     private lateinit var clearButton: Button
     private lateinit var sourceLabel: TextView
     private lateinit var mode: Spinner
@@ -70,8 +74,10 @@ class MainActivity : Activity() {
         term = field("Nombre (opcional)", 120); body.addView(term)
         extent = field("Extensión (por ejemplo txt)", 32); body.addView(extent)
         body.addView(label("Los campos se usan solo en Nombre / extensión. El motor no abre contenido ni copia archivos.", 13))
-        scanButton = button("Iniciar escaneo") { startScan() }; body.addView(scanButton)
-        cancelButton = button("Cancelar búsqueda") { requestCancel() }; body.addView(cancelButton)
+        scanButton = button("Iniciar nueva búsqueda") { startScan(false) }; body.addView(scanButton)
+        resumeButton = button("Reanudar búsqueda anterior") { startScan(true) }; body.addView(resumeButton)
+        cancelButton = button("Pausar y conservar progreso") { requestCancel() }; body.addView(cancelButton)
+        body.addView(label("El progreso se conserva únicamente mientras esta pantalla y su proceso sigan activos. Una nueva búsqueda lo sustituye.", 13))
         clearButton = button("Limpiar resultados y quitar origen") { reset() }; body.addView(clearButton)
         status = label("Esperando autorización local.", 16, true); body.addView(status)
         results = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }; body.addView(results)
@@ -89,6 +95,7 @@ class MainActivity : Activity() {
     }
     private fun syncButtons() {
         selectButton.isEnabled = !running; scanButton.isEnabled = !running && source != null
+        resumeButton.isEnabled = !running && source != null && resumable && session != null
         cancelButton.isEnabled = running; clearButton.isEnabled = !running; mode.isEnabled = !running; term.isEnabled = !running; extent.isEnabled = !running
     }
     private fun selectSource() {
@@ -108,41 +115,51 @@ class MainActivity : Activity() {
         if (uri.scheme != "content" || !DocumentsContract.isTreeUri(uri) || (returned.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION) == 0) {
             status.text = "No se recibió autorización de lectura válida."; return
         }
-        source = uri; results.removeAllViews(); sourceLabel.text = "Carpeta autorizada para esta sesión"; status.text = "Lista para buscar."
+        val sameScope = source == uri
+        if (!sameScope) { session = null; resumable = false; results.removeAllViews() }
+        source = uri; sourceLabel.text = "Carpeta autorizada para esta sesión"
+        status.text = if (sameScope && resumable) "Origen seleccionado de nuevo. Confirma que corresponde a la misma USB antes de reanudar." else "Lista para buscar."
         syncButtons()
     }
-    private fun startScan() {
+    private fun startScan(resume: Boolean) {
         val uri = source ?: return
         if (running) return
+        val previous = if (resume && resumable) session else null
+        if (resume && previous == null) return
         val preset = when (mode.selectedItemPosition) { 0 -> Preset.GITHUB_BACKUP; 1 -> Preset.CUSTOM; else -> Preset.ALL_FILES }
-        val request = try { ScanRequest(preset, term.text.toString(), extent.text.toString()) } catch (_: IllegalArgumentException) {
-            status.text = "Introduce un nombre o una extensión para la búsqueda personalizada."; return
+        val request = if (previous != null) null else try { ScanRequest(preset, term.text.toString(), extent.text.toString()) } catch (_: IllegalArgumentException) {
+            status.text = "Introduce un nombre o una extensión válida para la búsqueda personalizada."; return
         }
         val flag = AtomicBoolean(false); val token = CancellationSignal(); cancel = flag; signal = token
-        running = true; syncButtons(); results.removeAllViews(); status.text = "Escaneando metadatos… Mantén la app abierta."
+        if (previous == null) { session = null; resumable = false; results.removeAllViews() }
+        running = true; syncButtons(); status.text = "Escaneando metadatos… Mantén la app abierta."
         executor.execute {
-            val result = try {
+            val (activeSession, result) = try {
                 val adapter = SafSource(contentResolver, uri, token)
                 var lastUpdate = 0L
-                ScanEngine().scan(adapter, request, { flag.get() }) { p ->
+                val active = previous ?: ScanEngine().newSession(adapter, requireNotNull(request))
+                val scanResult = active.run(adapter, { flag.get() }) { p ->
                     val now = SystemClock.elapsedRealtime()
                     if (now - lastUpdate >= 250) {
                         lastUpdate = now
-                        runOnUiThread { if (!isDestroyed && running) status.text = describe(p) }
+                        runOnUiThread { if (!isDestroyed && running && !flag.get()) status.text = describe(p) }
                     }
                 }
+                active to scanResult
             } catch (_: Exception) {
-                runOnUiThread { if (!isDestroyed) { running = false; status.text = "No se pudo acceder al origen. Reconecta la USB y selecciona otra vez la carpeta."; syncButtons() } }; return@execute
+                runOnUiThread { if (!isDestroyed) { running = false; signal = null; cancel = null; status.text = "No se pudo acceder al origen. Reconecta la USB y selecciona otra vez la carpeta."; syncButtons() } }; return@execute
             }
-            runOnUiThread { if (!isDestroyed) render(result) }
+            runOnUiThread { if (!isDestroyed) { session = activeSession; resumable = result.canResume; render(result) } }
         }
     }
-    private fun describe(p: ScanProgress) = "Vistos: ${p.visited} · Carpetas: ${p.directories}\nCoincidencias: ${p.matched} · Omitidos: ${p.skipped}"
+    private fun describe(p: ScanProgress) = "Vistos: ${p.visited} · Carpetas: ${p.directories}\nCoincidencias: ${p.matched} · Omitidos: ${p.skipped}\nCarpetas pendientes: ${p.pendingDirectories} · Filas consultadas: ${p.examinedRows}"
     private fun render(result: ScanResult) {
         running = false; signal = null; cancel = null; syncButtons()
-        val title = when (result.status) { Status.COMPLETE -> "Escaneo terminado"; Status.PARTIAL -> "Escaneo parcial — revisar advertencias"; Status.CANCELLED -> "Escaneo cancelado — resultados parciales" }
+        val title = when (result.status) { Status.COMPLETE -> "Escaneo terminado"; Status.PARTIAL -> "Escaneo parcial — revisar advertencias"; Status.CANCELLED -> "Escaneo pausado por ti — resultados parciales"; Status.PAUSED -> "Lote terminado — puedes reanudar" }
         status.text = title + "\n" + describe(result.progress) +
             (if (result.flags.isEmpty()) "" else "\nAvisos: ${result.flags.joinToString()}") +
+            (if (result.canResume) "\nReanuda después de verificar que la USB sigue siendo la misma." else "") +
+            (if (result.resumed) "\nLa unidad pudo cambiar entre pasadas; no es una instantánea." else "") +
             (if (result.omittedResults > 0) "\nSe muestran ${result.findings.size} resultados; ${result.omittedResults} no mostrados." else "")
         results.removeAllViews()
         if (result.findings.isEmpty()) results.addView(label("No hay coincidencias visibles. Una búsqueda incompleta no descarta archivos.", 15))
@@ -155,12 +172,17 @@ class MainActivity : Activity() {
     private fun readable(s: String) = s.map { if (it.isISOControl() || Character.getType(it).toInt() == Character.FORMAT.toInt()) '�' else it }.joinToString("")
     private fun requestCancel() {
         cancel?.set(true); cancelButton.isEnabled = false; status.text = "Cancelando…"
-        signal?.cancel()
+        cancelProviderAsync()
+    }
+    private fun cancelProviderAsync() {
+        val token = signal ?: return
+        // No ejecutar Binder/cancelación del proveedor en el hilo de interfaz.
+        cancellationExecutor.execute { runCatching { token.cancel() } }
     }
     private fun reset() {
-        source = null; results.removeAllViews(); sourceLabel.text = "Sin carpeta seleccionada"; status.text = "Resultados locales eliminados de la pantalla."; syncButtons()
+        source = null; session = null; resumable = false; results.removeAllViews(); sourceLabel.text = "Sin carpeta seleccionada"; status.text = "Resultados locales eliminados de la pantalla."; syncButtons()
     }
     override fun onDestroy() {
-        cancel?.set(true); signal?.cancel(); executor.shutdownNow(); super.onDestroy()
+        cancel?.set(true); cancelProviderAsync(); executor.shutdownNow(); cancellationExecutor.shutdown(); session = null; super.onDestroy()
     }
 }

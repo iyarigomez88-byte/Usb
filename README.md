@@ -12,7 +12,7 @@
 El primer caso de uso es recuperar **la ubicación de respaldos propios** sin copiar unidades completas, sin enviar credenciales a la nube y sin exigir una computadora de escritorio.
 
 > [!IMPORTANT]
-> Estado real: el repositorio contiene documentación de diseño y un primer prototipo Android local con API Kotlin y fuente de metadatos SAF. CI ha compilado el APK de debug y ejecutado correctamente las pruebas unitarias del núcleo en [la ejecución de referencia](https://github.com/iyarigomez88-byte/Usb/actions/runs/51300564403). No hay todavía validación física, servidor MCP operativo ni resultados de escaneo reales. Las funciones y métricas no implementadas siguen siendo objetivos de diseño. [Guía del prototipo](docs/android-prototype.md).
+> Estado real: el repositorio contiene documentación de diseño y un prototipo Android local con API Kotlin, fuente de metadatos SAF y reanudación en memoria por lotes. CI ha compilado el APK de debug y ejecutado correctamente las pruebas unitarias del núcleo en [la ejecución de referencia](https://github.com/iyarigomez88-byte/Usb/actions/runs/51300564403). No hay todavía validación física, servidor MCP operativo ni resultados de escaneo reales. Las funciones y métricas no implementadas siguen siendo objetivos de diseño. [Guía del prototipo](docs/android-prototype.md).
 
 [Roadmap técnico y criterios de aceptación →](ROADMAP.md)
 
@@ -307,6 +307,14 @@ Adoptaremos controles de OWASP MASVS como referencia de verificación, no como d
 | CI | Gradle Wrapper versionado, lint, tests, detección de secretos y verificación de dependencias |
 
 No se lanzará una API pagada como dependencia del MVP. GitHub alojará código y documentación, no los archivos de almacenamiento del usuario. La licencia de código queda pendiente de elección expresa; la visibilidad pública no equivale a una licencia open source.
+
+### Hardening v0.2 — estado del prototipo
+
+La sesión conserva en RAM la cola y las identidades vistas. Cuando un lote se pausa o el proveedor devuelve una carpeta incompleta, se vuelve a enumerar esa carpeta y se deduplican resultados. La continuidad exige el mismo árbol SAF; si el usuario cambia la unidad, debe comenzar una sesión nueva. No se guardan rutas, nombres ni IDs en disco. Se distinguen resultados completos, parciales, pausados y cancelados. Los límites protegen el crecimiento de la sesión, sin prometer una cantidad fija de memoria en un proveedor real.
+
+La cancelación del proveedor se solicita fuera del hilo de UI y los nombres candidatos exactos tienen prioridad frente a resultados genéricos. La app no abre cuerpos de archivos. Un proveedor remoto elegido en el selector puede tener comportamiento de red propio: para trabajar offline debe elegirse almacenamiento USB local.
+
+La indexación SQLite y los checkpoints resistentes al cierre del proceso siguen pendientes.
 
 ## 9. Experiencia MVP
 
