@@ -1,0 +1,38 @@
+name: Android prototype CI
+on:
+  push:
+    paths: ['android/**', '.github/workflows/android-ci.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.13'
+      - name: Install Android SDK packages
+        run: sdkmanager 'platforms;android-36' 'build-tools;35.0.0'
+      - name: Unit tests and debug APK
+        working-directory: android
+        run: gradle --no-daemon :core-domain:test :app:assembleDebug
+      - name: Upload debug APK for manual hardware validation
+        uses: actions/upload-artifact@v4
+        with:
+          name: usb-c-bridge-debug
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+      - name: Upload test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: core-domain-test-report
+          path: android/core-domain/build/reports/tests/test/
+          if-no-files-found: ignore

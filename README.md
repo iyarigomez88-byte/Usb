@@ -2,7 +2,7 @@
 
 > **El puente de confianza entre el almacenamiento físico y los agentes de inteligencia artificial.**
 
-![Estado](https://img.shields.io/badge/estado-dise%C3%B1o%20%2F%20pre--MVP-orange)
+![Estado](https://img.shields.io/badge/estado-prototipo%20Android-orange)
 ![Android](https://img.shields.io/badge/plataforma-Android-3DDC84)
 ![Modo](https://img.shields.io/badge/arquitectura-offline--first-blue)
 ![Seguridad](https://img.shields.io/badge/acceso-solo%20lectura%20por%20defecto-purple)
@@ -12,7 +12,7 @@
 El primer caso de uso es recuperar **la ubicación de respaldos propios** sin copiar unidades completas, sin enviar credenciales a la nube y sin exigir una computadora de escritorio.
 
 > [!IMPORTANT]
-> Estado real: este repositorio contiene documentación de diseño; no hay todavía APK, motor probado, servidor MCP operativo ni resultados de escaneo. Las funciones, velocidades y compatibilidad descritas son objetivos sujetos a implementación y pruebas.
+> Estado real: el repositorio contiene documentación de diseño y un primer prototipo Android local con API Kotlin y fuente de metadatos SAF. No hay todavía validación física, motor certificado, servidor MCP operativo ni resultados de escaneo reales. El APK de debug dependerá de una compilación satisfactoria. Las funciones y métricas no implementadas siguen siendo objetivos de diseño. [Guía del prototipo](docs/android-prototype.md).
 
 [Roadmap técnico y criterios de aceptación →](ROADMAP.md)
 
@@ -321,14 +321,14 @@ Sin porcentajes falsos: si no conocemos el total de entradas, mostramos contador
 
 ## 10. Cómo comenzar
 
-El repositorio está en pre-MVP. No hay APK para instalar ni comandos Gradle válidos hasta que se añada el proyecto Android.
+El prototipo Android está disponible en código fuente en android/. Consulta [su guía de compilación y validación](docs/android-prototype.md); la compilación y la prueba física son puertas independientes.
 
 ~~~bash
 git clone https://github.com/iyarigomez88-byte/Usb.git
 cd Usb
 ~~~
 
-Lee [ROADMAP.md](ROADMAP.md). El primer hito es crear un proyecto Android mínimo que seleccione una carpeta USB autorizada y enumere archivos, con pruebas en un teléfono real.
+Lee [ROADMAP.md](ROADMAP.md). El primer prototipo incluye selector SAF y búsqueda por metadatos; falta superar las pruebas reales de G0/G1.
 
 ### Contribuciones
 
