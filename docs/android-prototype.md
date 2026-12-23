@@ -1,6 +1,8 @@
 # Prototipo local Android — primera validación de hardware
 
-Estado: prototipo v0.3.0-dev con checkpoint opcional; compilación de esta revisión por verificar. v0.2 pasó CI; validación física pendiente. No es una APK de producción ni una release estable.
+Estado: prototipo v0.3.0-dev con checkpoint opcional, compilación y pruebas de dominio exitosas en CI; validación física pendiente. No es una APK de producción ni una release estable.
+
+APK actual v0.3.0-dev y reporte unitario: [GitHub Actions #4](https://github.com/iyarigomez88-byte/Usb/actions/runs/51305653925). Descargar usb-c-bridge-debug y extraer app-debug.apk. Build del commit 589ea9d104fd12849fded851c34f864e3b49bd29, artefacto temporal hasta el 23 de marzo de 2027 según GitHub.
 
 APK de debug anterior v0.2.0-dev y reporte unitario: [GitHub Actions #3](https://github.com/iyarigomez88-byte/Usb/actions/runs/51303262145). Descargar usb-c-bridge-debug y extraer app-debug.apk. Artefacto temporal (vencimiento indicado por GitHub: 23 de marzo de 2027). Build ea520142ff015a3a2d86ee9ed23a373de2599775.
 
@@ -36,4 +38,4 @@ El debug APK se genera en `android/app/build/outputs/apk/debug/app-debug.apk`. P
 - La compatibilidad FAT32/exFAT/NTFS depende del proveedor Android/dispositivo; no se intenta montar o alterar la USB.
 - Criterios de validación física: selección real de carpeta OTG, revocación, desconexión, cancelación, cambio de origen, comparación de resultados con fixture y verificación de que no hubo escrituras.
 
-Ver [roadmap](../ROADMAP.md). G0/G1 permanecen pendientes hasta pruebas reales. La v0.2 compiló en CI #3; comprobar nueva ejecución para v0.3 y realizar pruebas físicas de persistencia y cifrado.
+Ver [roadmap](../ROADMAP.md). G0/G1 permanecen pendientes hasta pruebas reales. La v0.3 compiló y ejecutó las pruebas de dominio en CI #4; realizar pruebas físicas de persistencia y cifrado.
