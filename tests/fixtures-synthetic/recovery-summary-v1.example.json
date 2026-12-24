@@ -1,0 +1,17 @@
+{
+  "schema_version": "1.0",
+  "case_ref": "f237a452-fdca-4b7f-91dd-9a4f8db6e1a2",
+  "scan_status": "completed_with_warnings",
+  "entries_seen": 410,
+  "directories_seen": 42,
+  "unreadable_entries": 1,
+  "budget_limited": false,
+  "categories": {
+    "account_recovery_backup": 2,
+    "subscription_evidence": 1,
+    "catalog_metadata": 3,
+    "source_code_backup": 2,
+    "archive_candidate": 4
+  },
+  "content_included": false
+}
